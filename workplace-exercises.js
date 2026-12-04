@@ -209,15 +209,81 @@ const lessons = [
     FROM dated GROUP BY ROLLUP(sales_year,sales_month)`]
 ];
 
-export const workplaceExercises = lessons.map(([level, topic, title, sources, description, query, ordered = false, changesData = false], index) => {
+const extraLessons = [
+  ["Trung cấp", "Phân khúc khách hàng", "Khách chưa mua thành công", ["customers", "orders"], "Nhân viên chăm sóc khách cần tìm người chưa từng có đơn đã thanh toán, kể cả những người chưa đặt đơn lần nào.", `
+    SELECT c.customer_id,c.customer_name FROM customers c WHERE NOT EXISTS (
+      SELECT 1 FROM orders o WHERE o.customer_id=c.customer_id AND o.status='paid')`],
+  ["Trung cấp", "Phân khúc khách hàng", "Khách có nhiều đơn thành công", ["customers", "orders"], "Quản lý muốn gửi ưu đãi cho khách có ít nhất hai đơn đã thanh toán. Báo cáo gồm mã, tên và số đơn thành công của từng khách đủ điều kiện.", `
+    SELECT c.customer_id,c.customer_name,COUNT(*) AS paid_orders
+    FROM customers c JOIN orders o USING(customer_id) WHERE o.status='paid'
+    GROUP BY c.customer_id,c.customer_name HAVING COUNT(*)>=2`],
+  ["Trung cấp", "Đối chiếu nhiều nguồn", "Đơn từng trả thành công và đơn hủy", ["orders", "payments"], "Kế toán lập danh sách mã đơn cần rà soát từ hai nguồn: đơn đã hủy và đơn có ít nhất một lần trả tiền thành công. Mỗi mã chỉ xuất hiện một lần.", `
+    SELECT order_id FROM orders WHERE status='cancelled'
+    UNION SELECT order_id FROM payments WHERE status='success'`],
+  ["Trung cấp", "Đối chiếu nhiều nguồn", "Đơn dùng nhiều lượt thanh toán", ["orders", "payments"], "Thu ngân muốn tìm đơn đã trả tiền thành công nhiều lần. Báo cáo mã đơn, số lần trả thành công và tổng tiền nhận được.", `
+    SELECT order_id,COUNT(*) AS payment_count,SUM(amount) AS collected FROM payments
+    WHERE status='success' GROUP BY order_id HAVING COUNT(*)>1`],
+  ["Trung cấp", "Phân tích danh mục", "Sản phẩm có giá cao hơn mặt bằng", ["products"], "Nhân viên định giá cần biết mặt hàng nào có giá hơn mức trung bình của danh mục riêng của nó. Giữ mã, tên và giá của mặt hàng.", `
+    SELECT p.product_id,p.product_name,p.price FROM products p WHERE p.price>(
+      SELECT AVG(other.price) FROM products other WHERE other.category=p.category)`],
+  ["Nâng cao", "Xếp hạng doanh thu", "Hai mặt hàng bán chạy theo danh mục", ["products", "order_items", "orders"], "Quản lý cần tối đa hai mặt hàng của mỗi danh mục có doanh thu đã thanh toán cao nhất. Nếu bằng doanh thu, ưu tiên mã sản phẩm nhỏ hơn.", `
+    WITH sales AS (SELECT p.category,p.product_id,SUM(i.quantity*i.unit_price) AS revenue
+      FROM products p JOIN order_items i USING(product_id) JOIN orders o USING(order_id)
+      WHERE o.status='paid' GROUP BY p.category,p.product_id),
+    ranked AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY category ORDER BY revenue DESC,product_id) AS position FROM sales)
+    SELECT category,product_id,revenue FROM ranked WHERE position<=2`],
+  ["Nâng cao", "Xếp hạng doanh thu", "Tỷ trọng doanh thu từng món", ["products", "order_items", "orders"], "Với mỗi mặt hàng có doanh thu đã thanh toán, quản lý muốn biết số tiền và tỷ trọng của nó trong danh mục. Làm tròn phần trăm đến hai chữ số.", `
+    WITH sales AS (SELECT p.category,p.product_id,SUM(i.quantity*i.unit_price) AS revenue
+      FROM products p JOIN order_items i USING(product_id) JOIN orders o USING(order_id)
+      WHERE o.status='paid' GROUP BY p.category,p.product_id)
+    SELECT category,product_id,revenue,ROUND(100.0*revenue/SUM(revenue) OVER(PARTITION BY category),2) AS revenue_pct FROM sales`],
+  ["Nâng cao", "Ngày mua hàng và khoảng cách", "Khoảng cách giữa các lần mua", ["orders"], "Nhân viên chăm sóc khách muốn biết mỗi đơn đã thanh toán cách lần mua thành công trước của cùng khách bao nhiêu ngày. Lần đầu để trống. Cùng ngày thì xét theo mã đơn.", `
+    SELECT customer_id,order_id,order_date-LAG(order_date) OVER(PARTITION BY customer_id ORDER BY order_date,order_id) AS days_since_previous
+    FROM orders WHERE status='paid'`],
+  ["Nâng cao", "Ngày mua hàng và khoảng cách", "Ngày mua và ngày trả tiền đầu tiên", ["orders", "payments"], "Thu ngân muốn biết từng đơn mất bao nhiêu ngày từ lúc đặt đến lần trả thành công đầu tiên. Đơn chưa trả vẫn phải xuất hiện và để trống số ngày.", `
+    SELECT o.order_id,MIN(p.paid_at)-o.order_date AS days_to_payment FROM orders o
+    LEFT JOIN payments p ON p.order_id=o.order_id AND p.status='success' GROUP BY o.order_id,o.order_date`],
+  ["Nâng cao", "Thống kê phân phối", "Trung vị giá trị đơn theo tháng", ["orders"], "Quản lý muốn dùng trung vị để các đơn lớn bất thường ít ảnh hưởng đến báo cáo. Tính trung vị liên tục của đơn đã thanh toán theo tháng và dùng ngày đầu tháng làm mốc.", `
+    SELECT DATE_TRUNC('month',order_date)::date AS month_start,
+      PERCENTILE_CONT(0.5) WITHIN GROUP(ORDER BY total) AS median_order_total
+    FROM orders WHERE status='paid' GROUP BY 1`],
+  ["Nâng cao", "Thống kê phân phối", "Chia đơn hoàn tất vào bốn nhóm giá trị", ["orders"], "Quản lý muốn chia các đơn đã thanh toán thành bốn nhóm gần bằng nhau. Nhóm 1 có giá trị cao nhất, đơn đồng giá xếp theo mã tăng dần.", `
+    SELECT order_id,total,NTILE(4) OVER(ORDER BY total DESC,order_id) AS value_group FROM orders WHERE status='paid'`],
+  ["Pro SQL", "Kiểm soát chất lượng dữ liệu", "Đơn hủy nhưng vẫn có tiền thu", ["orders", "payments"], "Kế toán cần phát hiện đơn đã hủy mà vẫn có khoản thanh toán thành công. Báo cáo mã đơn và tổng tiền đã thu cần xem xét hoàn lại.", `
+    SELECT o.order_id,SUM(p.amount) AS collected FROM orders o JOIN payments p USING(order_id)
+    WHERE o.status='cancelled' AND p.status='success' GROUP BY o.order_id`],
+  ["Pro SQL", "Kiểm soát chất lượng dữ liệu", "Số liệu kiểm tra theo từng quy tắc", ["orders", "order_items", "payments"], "Kế toán cần hai dòng kiểm tra theo tên quy tắc: amount_mismatch đếm đơn có tổng hàng lệch và unpaid_paid_order đếm đơn ghi đã trả nhưng thu chưa đủ. Quy tắc không có lỗi vẫn hiện với số 0.", `
+    WITH items AS (SELECT order_id,SUM(quantity*unit_price) AS amount FROM order_items GROUP BY order_id),
+    cash AS (SELECT order_id,SUM(amount) AS amount FROM payments WHERE status='success' GROUP BY order_id)
+    SELECT 'amount_mismatch' AS rule_name,COUNT(*) AS issue_count FROM orders o LEFT JOIN items i USING(order_id) WHERE o.total<>COALESCE(i.amount,0)
+    UNION ALL SELECT 'unpaid_paid_order',COUNT(*) FROM orders o LEFT JOIN cash c USING(order_id) WHERE o.status='paid' AND o.total>COALESCE(c.amount,0)`],
+  ["Pro SQL", "Báo cáo lũy kế và mục tiêu", "Ngày vượt mục tiêu doanh thu", ["orders"], "Mục tiêu là 2.000 nghìn đồng doanh thu đã thanh toán từ đầu kỳ. Tìm ngày đầu tiên doanh thu tích lũy đạt mục tiêu và cho biết mức tích lũy tại ngày đó.", `
+    WITH days AS (SELECT order_date,SUM(total) AS revenue FROM orders WHERE status='paid' GROUP BY order_date),
+    running AS (SELECT order_date,SUM(revenue) OVER(ORDER BY order_date) AS cumulative_revenue FROM days)
+    SELECT order_date,cumulative_revenue FROM running WHERE cumulative_revenue>=2000 ORDER BY order_date LIMIT 1`],
+  ["Pro SQL", "Báo cáo lũy kế và mục tiêu", "Khách đóng góp đến mốc 80 phần trăm", ["orders"], "Quản lý cần biết phải chọn bao nhiêu khách chi nhiều nhất để đạt ít nhất 80% doanh thu đã thanh toán. Xếp khách theo vế doanh thu giảm dần, mã tăng dần khi bằng tiền, và giữ cả khách giúp vượt mốc.", `
+    WITH buyers AS (SELECT customer_id,SUM(total) AS revenue FROM orders WHERE status='paid' GROUP BY customer_id),
+    shares AS (SELECT *,SUM(revenue) OVER(ORDER BY revenue DESC,customer_id) AS running,SUM(revenue) OVER() AS grand_total FROM buyers)
+    SELECT customer_id,revenue,ROUND(100.0*running/grand_total,2) AS cumulative_pct FROM shares WHERE running-revenue<0.8*grand_total`],
+  ["Pro SQL", "Cập nhật dữ liệu có kiểm soát", "Đánh dấu đơn đã đủ tiền", ["orders", "payments"], "Kế toán muốn chuyển đơn đang chờ sang đã thanh toán chỉ khi tổng số tiền thu thành công đã đủ. Hãy cập nhật một lần và trả lại các mã đơn vừa đổi trạng thái.", `
+    WITH cash AS (SELECT order_id,SUM(amount) AS collected FROM payments WHERE status='success' GROUP BY order_id)
+    UPDATE orders o SET status='paid' FROM cash c WHERE o.order_id=c.order_id AND o.status='pending' AND c.collected>=o.total
+    RETURNING o.order_id,o.status`, false, true]
+];
+
+export const workplaceExercises = [...lessons, ...extraLessons].map(([level, topic, title, sources, description, query, ordered = false, changesData = false], index) => {
   const id = 201 + index;
   return {
     id, level, topic, title,
     dataContext: sources.map(name => dataOverview[name]).join(" "),
-    context: businessNeeds[topic][index % 2].replaceAll("Đội vận hành", "Nhân viên cửa hàng").replaceAll("Đội giữ chân khách", "Nhân viên chăm sóc khách"),
+    context: (businessNeeds[topic]?.[index % 2] ?? description).replaceAll("Đội vận hành", "Nhân viên cửa hàng").replaceAll("Đội giữ chân khách", "Nhân viên chăm sóc khách"),
     description, query, ordered, changesData,
     difficulty: level === "Pro SQL" ? "Tình huống đi làm" : "Luyện tập",
     tables: sources.map(name => ({ name, description: tables[name] })),
-    seed: seedSales(id)
+    seed: seedSales(id) + (
+      title === "Đơn hủy nhưng vẫn có tiền thu" ? "INSERT INTO payments VALUES (11,106,'2025-02-15',320,'success');"
+      : title === "Đánh dấu đơn đã đủ tiền" ? "INSERT INTO payments VALUES (11,110,'2025-03-14',230,'success');"
+      : ""
+    )
   };
 });

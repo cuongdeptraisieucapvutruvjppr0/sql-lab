@@ -1,4 +1,4 @@
-import { exercises, levels } from "./exercises.js?v=9";
+import { exercises, levels } from "./exercises.js?v=10";
 
 const PGLITE_CDN = "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
 const $ = (selector) => document.querySelector(selector);
@@ -25,7 +25,7 @@ function saveProgress() {
 }
 
 function updateProgress() {
-  const count = done.size;
+  const count = exercises.filter(exercise => done.has(exercise.id)).length;
   $("#progressText").textContent = `${count} / ${exercises.length}`;
   $("#progressBar").style.width = `${count / exercises.length * 100}%`;
   const completed = done.has(currentExercise.id);
@@ -43,19 +43,41 @@ function renderFilters() {
       activeFilter = filter;
       localStorage.setItem(STORAGE.filter, activeFilter);
       renderFilters();
+      renderTopics();
       renderExerciseList();
     });
     return button;
   }));
 }
 
+function orderedLevels() {
+  return $("#difficultyOrder").value === "hard-first" ? [...levels].reverse() : levels;
+}
+
+function matchesLevel(exercise) {
+  return activeFilter === "Tất cả" || exercise.level === activeFilter;
+}
+
+function renderTopics() {
+  const select = $("#topicSelect");
+  const available = exercises.filter(matchesLevel);
+  select.replaceChildren(new Option("Tất cả chủ đề", ""));
+  for (const level of orderedLevels()) {
+    const topics = new Set(available.filter(exercise => exercise.level === level).map(exercise => exercise.topic));
+    if (!topics.size) continue;
+    const group = document.createElement("optgroup");
+    group.label = level;
+    for (const topic of topics) group.append(new Option(topic, topic));
+    select.append(group);
+  }
+  if (!available.some(exercise => exercise.topic === selectedTopic)) selectedTopic = "";
+  select.value = selectedTopic;
+}
+
 function renderExerciseList() {
-  const search = $("#search").value.trim().toLocaleLowerCase("vi");
-  const visible = exercises.filter((exercise) => {
-    const matchesLevel = activeFilter === "Tất cả" || exercise.level === activeFilter;
-    const haystack = [exercise.title, exercise.context, exercise.topic, exercise.level, String(exercise.position).padStart(3, "0")].join(" ").toLocaleLowerCase("vi");
-    return (!selectedTopic || exercise.topic === selectedTopic) && matchesLevel && haystack.includes(search);
-  });
+  const visible = orderedLevels().flatMap(level => exercises.filter(exercise =>
+    exercise.level === level && matchesLevel(exercise) && (!selectedTopic || exercise.topic === selectedTopic)
+  ));
   $("#listCount").textContent = visible.length;
   const nodes = visible.map((exercise) => {
     const button = document.createElement("button");
@@ -465,15 +487,15 @@ function wireEvents() {
     }
   });
   const topicSelect = $("#topicSelect");
-  topicSelect.append(new Option("Tất cả chủ đề", ""));
-  for (const topic of new Set(exercises.map(exercise => exercise.topic))) {
-    topicSelect.append(new Option(topic, topic));
-  }
+  renderTopics();
   topicSelect.addEventListener("change", () => {
     selectedTopic = topicSelect.value;
     renderExerciseList();
   });
-  $("#search").addEventListener("input", renderExerciseList);
+  $("#difficultyOrder").addEventListener("change", () => {
+    renderTopics();
+    renderExerciseList();
+  });
   $("#sqlEditor").addEventListener("input", () => {
     drafts[currentExercise.id] = $("#sqlEditor").value;
     localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));

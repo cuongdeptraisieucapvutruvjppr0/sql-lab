@@ -224,8 +224,9 @@
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">SQL</div><div><div class="brand-name">SQL Lab</div><div class="brand-sub">Học bằng cách thực hành</div></div></div>
       <div class="progress-card"><div class="progress-top"><span>Tiến độ học</span><strong id="progressText"></strong></div><div class="track"><i id="progressBar"></i></div></div>
-      <label class="search-wrap"><span>⌕</span><input class="search" id="search" type="search" placeholder="Tìm bài tập…" autocomplete="off"></label>
-      <div class="filters" id="filters"></div><label class="mode-label">Chủ đề<select id="topicSelect"></select></label>
+      <div class="filters" id="filters"></div>
+      <label class="mode-label">Sắp xếp theo độ khó<select id="difficultyOrder"><option value="hard-first">Khó đến dễ</option><option value="easy-first">Dễ đến khó</option></select></label>
+      <label class="mode-label">Chủ đề<select id="topicSelect"></select></label>
       <div class="list-label"><span>Danh sách bài</span><span id="listCount"></span></div>
       <nav class="exercise-list" id="exerciseList" aria-label="Danh sách bài tập"></nav>
       <div class="sidebar-foot">Tiến độ được lưu trong trình duyệt này.</div>
@@ -273,6 +274,6 @@
     </header>
     <div class="all-data-content" id="allDataContent" tabindex="0"></div>
   </dialog>
-  <script type="module" src="./app.js?v=23"></script>
+  <script type="module" src="./app.js?v=24"></script>
 </body>
 </html>

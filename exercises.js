@@ -1,4 +1,4 @@
-import { workplaceExercises } from "./workplace-exercises.js?v=5";
+import { workplaceExercises } from "./workplace-exercises.js?v=6";
 
 const salesScenarios = [
   ["Đơn hàng theo kênh", "cửa hàng điện tử", "sales_channels", "orders", "order_total", "giá trị đơn (nghìn đồng)", ["Website", "Cửa hàng", "Sàn thương mại"], 4600],
@@ -236,7 +236,8 @@ let previousScenario;
 const foundationExercises = topics.flatMap((_, topicIndex) => {
   const order = shuffleScenarios(previousScenario);
   previousScenario = order.at(-1);
-  return order.map((scenarioIndex, position) =>
+  const available = topics[topicIndex][1] === "Cơ bản" ? order.slice(0, 8) : order;
+  return available.map((scenarioIndex, position) =>
     makeExercise(salesScenarios[scenarioIndex], topicIndex, scenarioIndex, topicIndex * salesScenarios.length + position + 1)
   );
 });
