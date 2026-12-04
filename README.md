@@ -23,7 +23,7 @@ GitHub Pages là hosting tĩnh; app lấy thư viện PGlite từ jsDelivr khi t
 
 ## Dữ liệu và tiến độ
 
-- Mở bài khác hoặc bấm **Đặt lại dữ liệu** sẽ nạp lại cơ sở dữ liệu mẫu của bài đang mở.
+- Chuyển bài hoặc tải lại trang để nạp lại dữ liệu mẫu.
 - Câu SQL đang viết, bộ lọc và tiến độ hoàn thành được lưu trong `localStorage` của trình duyệt.
 - Dữ liệu mẫu chỉ có mục đích học tập. Có thể dùng `DROP`, `INSERT`, `UPDATE` và `DELETE`; đặt lại dữ liệu để khôi phục trạng thái ban đầu.
 - Bài có kết quả tham khảo sẽ đối chiếu kết quả truy vấn với dữ liệu mẫu của bài.

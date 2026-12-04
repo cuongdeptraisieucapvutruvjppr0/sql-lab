@@ -161,7 +161,7 @@
       overscroll-behavior:contain;
       scrollbar-gutter:stable;
     }
-    .workspace .sql-editor{height:170px;min-height:132px}
+    .workspace .sql-editor{height:220px;min-height:150px}
     .workspace .output-content{max-height:clamp(150px,30dvh,280px);padding:12px}
     .workspace .lesson-data{align-content:start;max-height:clamp(340px,72dvh,760px);padding:16px}
     .lesson-data .lesson-view h2{font-size:16px}
@@ -184,6 +184,28 @@
     .workspace .table-scroll{max-height:none;overscroll-behavior-x:contain}
     .sql-editor,.exercise-list{overscroll-behavior:contain}
     .workspace :is(.lesson-data,.output-content):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+    @media(min-width:880px) and (min-height:600px){
+      html,body{height:100%;overflow:hidden}
+      .shell{height:100dvh;min-height:0;grid-template-rows:minmax(0,1fr)}
+      .main{height:100%;min-height:0;padding-bottom:16px}
+      .hero{height:100%;min-height:0}
+      .lesson-pane{flex:none;padding:14px 18px}
+      .prompt-card{margin-top:6px}
+      .prompt-card h1{margin:6px 0 10px;font-size:clamp(20px,2vw,29px)}
+      .prompt-card h2{margin:0 0 4px}
+      .problem-brief{font-size:14px;line-height:1.5}
+      .workspace{flex:1;min-height:0;align-items:stretch;grid-template-columns:minmax(245px,1.08fr) minmax(0,1fr);grid-template-rows:minmax(0,3fr) minmax(0,2fr)}
+      .workspace .lesson-data{align-self:stretch;min-height:0;max-height:none}
+      .editor-panel,.output-panel{display:flex;flex-direction:column;min-height:0}
+      .editor-panel .panel-head,.output-panel .panel-head,.editor-foot{flex:none}
+      .editor-wrap{flex:1;min-height:0}
+      .workspace .sql-editor{height:100%;min-height:0;resize:none}
+      .workspace .output-content{flex:1;min-height:0;max-height:none}
+    }
+    @media(min-width:1100px) and (min-height:600px){
+      .prompt-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+      .prompt-card h1,.prompt-card h2{grid-column:1 / -1}
+    }
     :is(button,input,textarea,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
     @media(forced-colors:active){.sql-highlight{display:none}.sql-editor{color:CanvasText;caret-color:CanvasText}}
 </style>
@@ -201,7 +223,6 @@
       <div class="sidebar-foot">Tiến độ được lưu trong trình duyệt này.</div>
     </aside>
     <main class="main">
-      <div class="topbar"><div class="crumb">Lộ trình <span aria-hidden="true">/</span> <span id="crumbLevel">Cơ bản</span></div><div class="top-actions"><button class="quiet-btn next-btn" id="nextLesson">Bài tiếp theo →</button><button class="quiet-btn" id="resetButton">↺ Đặt lại dữ liệu</button></div></div>
       <section class="hero"><div class="lesson-pane">
           
         <div class="eyebrow"><span class="dot"></span><span id="eyebrowText">Bài 001 · Cơ bản</span><span class="pill done-pill" id="lessonStatus" role="status" hidden>✓ Đã làm</span></div>
@@ -214,7 +235,7 @@
         <div class="exercise-meta"><span class="pill" id="topicPill"></span><span class="pill">PostgreSQL</span><span class="pill" id="difficultyPill"></span></div>
         </div><div class="workspace" aria-label="Thực hành SQL">
           <section class="panel editor-panel">
-            <div class="panel-head"><span class="panel-title">Trình soạn SQL</span><span class="panel-note">Ctrl / ⌘ + Enter để chạy</span></div>
+            <div class="panel-head"><span class="panel-title">Trình soạn SQL</span></div>
             <div class="editor-wrap"><pre class="sql-highlight" id="sqlHighlight" aria-hidden="true"></pre><div class="line-nums" id="lineNums" aria-hidden="true">1</div><textarea id="sqlEditor" class="sql-editor" wrap="off" spellcheck="false" aria-label="Trình soạn SQL" placeholder="Viết câu SQL ở đây…"></textarea></div>
             <div class="editor-foot"><button class="run-btn" id="runButton">▶ Chạy truy vấn</button></div>
           </section>
@@ -245,6 +266,6 @@
     </header>
     <div class="all-data-content" id="allDataContent" tabindex="0"></div>
   </dialog>
-  <script type="module" src="./app.js?v=21"></script>
+  <script type="module" src="./app.js?v=22"></script>
 </body>
 </html>

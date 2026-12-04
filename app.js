@@ -102,8 +102,6 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
     $("#output").replaceChildren(placeholder);
   }
   currentExercise = exercise;
-  $("#nextLesson").disabled = exercise.position === exercises.length;
-  $("#crumbLevel").textContent = exercise.level;
   $("#eyebrowText").textContent = `Bài ${String(exercise.position).padStart(3, "0")} · ${exercise.level}`;
   $("#exerciseTitle").textContent = exercise.title;
   $("#exerciseDataContext").textContent = exercise.dataContext;
@@ -411,8 +409,7 @@ function showError(message) {
 function loadExerciseDatabase(exercise) {
   const version = ++databaseVersion;
   const runButton = $("#runButton");
-  const resetButton = $("#resetButton");
-  runButton.disabled = resetButton.disabled = true;
+  runButton.disabled = true;
   runButton.textContent = "Đang nạp dữ liệu…";
   inputSamples.clear();
   expectedSamples.clear();
@@ -451,17 +448,10 @@ function loadExerciseDatabase(exercise) {
     } finally {
       if (version === databaseVersion) {
         runButton.textContent = "▶ Chạy truy vấn";
-        resetButton.disabled = false;
         $("#loading")?.remove();
       }
     }
   });
-}
-
-function resetDatabase() {
-  $("#output").innerHTML = '<div class="empty-output">Chạy truy vấn để xem kết quả của bài này.</div>';
-  $("#rowCount").textContent = "";
-  loadExerciseDatabase(currentExercise);
 }
 
 function wireEvents() {
@@ -474,17 +464,6 @@ function wireEvents() {
   topicSelect.addEventListener("change", () => {
     selectedTopic = topicSelect.value;
     renderExerciseList();
-  });
-  $("#nextLesson").addEventListener("click", () => {
-    const next = exercises[currentExercise.position];
-    if (!next) return;
-    $("#search").value = "";
-    selectedTopic = "";
-    topicSelect.value = "";
-    activeFilter = "Tất cả";
-    renderFilters();
-    selectExercise(next);
-    $(".exercise.selected")?.scrollIntoView({ block: "nearest" });
   });
   $("#search").addEventListener("input", renderExerciseList);
   $("#sqlEditor").addEventListener("input", () => {
@@ -508,7 +487,6 @@ function wireEvents() {
     }
   });
   $("#runButton").addEventListener("click", runQuery);
-  $("#resetButton").addEventListener("click", resetDatabase);
 
 }
 
