@@ -133,6 +133,7 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
   $("#difficultyPill").textContent = exercise.difficulty;
   $("#sqlEditor").value = drafts[exercise.id] || "";
   updateEditor();
+  closeSuggestions();
   updateProgress();
   renderExerciseList();
   if (loadData) loadExerciseDatabase(exercise);
@@ -140,6 +141,101 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
 
 const sqlKeywords = new Set(("SELECT FROM WHERE JOIN LEFT RIGHT FULL INNER OUTER CROSS ON USING AS AND OR NOT NULL TRUE FALSE IS IN EXISTS BETWEEN LIKE ILIKE DISTINCT GROUP BY HAVING ORDER ASC DESC NULLS FIRST LAST LIMIT OFFSET FETCH WITH RECURSIVE UNION INTERSECT EXCEPT ALL CASE WHEN THEN ELSE END OVER PARTITION ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW FILTER WINDOW INSERT INTO VALUES UPDATE SET DELETE RETURNING CREATE ALTER DROP TABLE VIEW INDEX PRIMARY KEY FOREIGN REFERENCES DEFAULT CHECK UNIQUE TRUNCATE BEGIN COMMIT ROLLBACK CAST COUNT SUM AVG MIN MAX COALESCE NULLIF EXTRACT DATE_TRUNC ROW_NUMBER RANK DENSE_RANK LAG LEAD").split(" "));
 const sqlTokens = /(?<comment>--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<string>\$([a-z_][\w]*)?\$[\s\S]*?(?:\$\2\$|$)|'(?:''|[^'])*(?:'|$))|"(?:""|[^"])*(?:"|$)|(?<number>\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b)|(?<word>[a-z_][\w$]*)/gi;
+
+let suggestions = [];
+let selectedSuggestion = 0;
+
+function closeSuggestions() {
+  suggestions = [];
+  $("#sqlSuggestions").hidden = true;
+  $("#sqlEditor").removeAttribute("aria-activedescendant");
+}
+
+function insideSqlLiteral(editor) {
+  const cursor = editor.selectionStart;
+  for (const token of editor.value.matchAll(sqlTokens)) {
+    if (token.index >= cursor) break;
+    if (token.index + token[0].length > cursor && (token.groups.string || token.groups.comment || token[0].startsWith('"'))) return true;
+  }
+  const tail = editor.value.slice(0, cursor);
+  const last = [...tail.matchAll(sqlTokens)].at(-1);
+  return !!last && last.index + last[0].length === tail.length && (
+    /^--/.test(last[0]) ||
+    /^\/\*/.test(last[0]) && !last[0].endsWith("*/") ||
+    /^['"]/.test(last[0]) && (last[0].length === 1 || !last[0].endsWith(last[0][0]))
+  );
+}
+
+function completionPrefix(editor) {
+  return editor.value.slice(0, editor.selectionStart).match(/[a-z_][\w$]*$/i)?.[0] ?? "";
+}
+
+function selectSuggestion(index) {
+  selectedSuggestion = index;
+  const list = $("#sqlSuggestions");
+  for (const [position, option] of [...list.children].entries()) {
+    option.setAttribute("aria-selected", String(position === index));
+  }
+  $("#sqlEditor").setAttribute("aria-activedescendant", list.children[index].id);
+}
+
+function acceptSuggestion(editor, index) {
+  const prefix = completionPrefix(editor);
+  const end = editor.selectionEnd + (editor.value.slice(editor.selectionEnd).match(/^[\w$]+/)?.[0].length ?? 0);
+  editor.setRangeText(suggestions[index], editor.selectionStart - prefix.length, end, "end");
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+  closeSuggestions();
+}
+
+function updateSuggestions(editor) {
+  const prefix = completionPrefix(editor).toUpperCase();
+  if (!prefix || editor.selectionStart !== editor.selectionEnd || insideSqlLiteral(editor)) {
+    closeSuggestions();
+    return;
+  }
+  const matches = [...sqlKeywords, ...currentExercise.tables.map(table => table.name)]
+    .filter(word => word.toUpperCase().startsWith(prefix) && word.toUpperCase() !== prefix);
+  if (!matches.length) {
+    closeSuggestions();
+    return;
+  }
+  suggestions = matches.slice(0, 7);
+  const list = $("#sqlSuggestions");
+  list.replaceChildren(...suggestions.map((word, index) => {
+    const option = document.createElement("div");
+    option.id = "sql-suggestion-" + index;
+    option.setAttribute("role", "option");
+    option.textContent = word;
+    option.addEventListener("mousedown", event => event.preventDefault());
+    option.addEventListener("click", () => acceptSuggestion(editor, index));
+    return option;
+  }));
+  list.hidden = false;
+  selectSuggestion(0);
+}
+
+function pairSqlCharacters(event) {
+  const editor = event.currentTarget;
+  if (event.isComposing || !event.cancelable) return;
+  const { selectionStart: start, selectionEnd: end, value } = editor;
+  const pair = { "(": ")", "'": "'" };
+  if (event.inputType === "deleteContentBackward" && start === end && pair[value[start - 1]] === value[start] && start < value.length) {
+    event.preventDefault();
+    editor.setRangeText("", start - 1, start + 1, "end");
+  } else if (event.inputType === "insertText" && [")", "'"].includes(event.data) && value[start] === event.data && start === end) {
+    event.preventDefault();
+    editor.setSelectionRange(start + 1, start + 1);
+    closeSuggestions();
+    return;
+  } else if (event.inputType === "insertText" && pair[event.data] && !insideSqlLiteral(editor)) {
+    event.preventDefault();
+    editor.setRangeText(event.data + value.slice(start, end) + pair[event.data], start, end, "end");
+    editor.setSelectionRange(start + 1, end + 1);
+  } else {
+    return;
+  }
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+}
 
 function syncEditorScroll() {
   const editor = $("#sqlEditor");
@@ -496,18 +592,44 @@ function wireEvents() {
     renderTopics();
     renderExerciseList();
   });
-  $("#sqlEditor").addEventListener("input", () => {
-    drafts[currentExercise.id] = $("#sqlEditor").value;
+  $("#sqlEditor").addEventListener("input", (event) => {
+    drafts[currentExercise.id] = event.currentTarget.value;
     localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
     updateEditor();
+    if (!event.isComposing) updateSuggestions(event.currentTarget);
   });
+  $("#sqlEditor").addEventListener("beforeinput", pairSqlCharacters);
+  $("#sqlEditor").addEventListener("blur", closeSuggestions);
+  $("#sqlEditor").addEventListener("click", closeSuggestions);
   $("#sqlEditor").addEventListener("scroll", syncEditorScroll);
   $("#sqlEditor").addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
+      closeSuggestions();
       runQuery();
+      return;
     }
-    if (event.key === "Tab") {
+    if (suggestions.length) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeSuggestions();
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        selectSuggestion((selectedSuggestion + step + suggestions.length) % suggestions.length);
+        return;
+      }
+      if (!event.shiftKey && (event.key === "Tab" || event.key === "Enter")) {
+        event.preventDefault();
+        acceptSuggestion(event.currentTarget, selectedSuggestion);
+        return;
+      }
+    }
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) closeSuggestions();
+    if (event.key === "Tab" && !event.shiftKey) {
       event.preventDefault();
       const editor = event.currentTarget;
       const start = editor.selectionStart;
