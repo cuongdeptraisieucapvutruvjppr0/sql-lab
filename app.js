@@ -1,0 +1,485 @@
+import { exercises, levels } from "./exercises.js?v=9";
+
+const PGLITE_CDN = "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
+const $ = (selector) => document.querySelector(selector);
+const STORAGE = {
+  done: "sql-lab-done-sales-v1",
+  drafts: "sql-lab-drafts-sales-v1",
+  filter: "sql-lab-filter-v1"
+};
+const readJson = (key, fallback) => {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; }
+};
+let done = new Set(readJson(STORAGE.done, []));
+let drafts = readJson(STORAGE.drafts, {});
+let activeFilter = localStorage.getItem(STORAGE.filter) || "Tất cả";
+let currentExercise = exercises[0];
+let db;
+let databaseWork = Promise.resolve();
+let databaseVersion = 0;
+
+function saveProgress() {
+  localStorage.setItem(STORAGE.done, JSON.stringify([...done]));
+  localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
+  updateProgress();
+}
+
+function updateProgress() {
+  const count = done.size;
+  $("#progressText").textContent = `${count} / ${exercises.length}`;
+  $("#progressBar").style.width = `${count / exercises.length * 100}%`;
+  const completed = done.has(currentExercise.id);
+  $("#lessonStatus").hidden = !completed;
+}
+
+function renderFilters() {
+  const filters = ["Tất cả", ...levels];
+  $("#filters").replaceChildren(...filters.map((filter) => {
+    const button = document.createElement("button");
+    button.className = `filter${activeFilter === filter ? " active" : ""}`;
+    button.setAttribute("aria-pressed", String(activeFilter === filter));
+    button.textContent = filter;
+    button.addEventListener("click", () => {
+      activeFilter = filter;
+      localStorage.setItem(STORAGE.filter, activeFilter);
+      renderFilters();
+      renderExerciseList();
+    });
+    return button;
+  }));
+}
+
+function renderExerciseList() {
+  const search = $("#search").value.trim().toLocaleLowerCase("vi");
+  const visible = exercises.filter((exercise) => {
+    const matchesLevel = activeFilter === "Tất cả" || exercise.level === activeFilter;
+    const haystack = [exercise.title, exercise.context, exercise.topic, exercise.level, String(exercise.position).padStart(3, "0")].join(" ").toLocaleLowerCase("vi");
+    return (!selectedTopic || exercise.topic === selectedTopic) && matchesLevel && haystack.includes(search);
+  });
+  $("#listCount").textContent = visible.length;
+  const nodes = visible.map((exercise) => {
+    const button = document.createElement("button");
+    button.className = `exercise${currentExercise.id === exercise.id ? " selected" : ""}${done.has(exercise.id) ? " done" : ""}`;
+    const number = document.createElement("span");
+    number.className = "ex-number";
+    number.textContent = String(exercise.position).padStart(3, "0");
+    const label = document.createElement("span");
+    label.textContent = exercise.title;
+    button.append(number, label);
+    if (done.has(exercise.id)) {
+      const status = document.createElement("span");
+      status.className = "done-label";
+      status.textContent = "✓ Đã làm";
+      button.append(status);
+    }
+    button.addEventListener("click", () => selectExercise(exercise));
+    return button;
+  });
+  const list = $("#exerciseList");
+  list.replaceChildren();
+  let previousTopic;
+  visible.forEach((exercise, index) => {
+    if (exercise.topic !== previousTopic) {
+      const heading = document.createElement("h2");
+      heading.className = "topic-heading";
+      heading.textContent = exercise.topic;
+      list.append(heading);
+      previousTopic = exercise.topic;
+    }
+    list.append(nodes[index]);
+  });
+  if (!visible.length) list.textContent = "Không tìm thấy bài phù hợp.";
+}
+
+function selectExercise(exercise, loadData = exercise.id !== currentExercise.id) {
+  if (loadData) {
+    $(".lesson-data").scrollTop = 0;
+    $("#output").scrollTop = 0;
+    $("#rowCount").textContent = "";
+    const placeholder = document.createElement("div");
+    placeholder.className = "empty-output";
+    placeholder.textContent = "Chạy truy vấn để xem kết quả của bài này.";
+    $("#output").replaceChildren(placeholder);
+  }
+  currentExercise = exercise;
+  $("#nextLesson").disabled = exercise.position === exercises.length;
+  $("#crumbLevel").textContent = exercise.level;
+  $("#eyebrowText").textContent = `Bài ${String(exercise.position).padStart(3, "0")} · ${exercise.level}`;
+  $("#exerciseTitle").textContent = exercise.title;
+  $("#exerciseDataContext").textContent = exercise.dataContext;
+  $("#exerciseContext").textContent = exercise.context;
+  renderExamples();
+  $("#topicPill").textContent = exercise.topic;
+  $("#difficultyPill").textContent = exercise.difficulty;
+  $("#sqlEditor").value = drafts[exercise.id] || "";
+  updateEditor();
+  updateProgress();
+  renderExerciseList();
+  if (loadData) loadExerciseDatabase(exercise);
+}
+
+const sqlKeywords = new Set(("SELECT FROM WHERE JOIN LEFT RIGHT FULL INNER OUTER CROSS ON USING AS AND OR NOT NULL TRUE FALSE IS IN EXISTS BETWEEN LIKE ILIKE DISTINCT GROUP BY HAVING ORDER ASC DESC NULLS FIRST LAST LIMIT OFFSET FETCH WITH RECURSIVE UNION INTERSECT EXCEPT ALL CASE WHEN THEN ELSE END OVER PARTITION ROWS RANGE UNBOUNDED PRECEDING FOLLOWING CURRENT ROW FILTER WINDOW INSERT INTO VALUES UPDATE SET DELETE RETURNING CREATE ALTER DROP TABLE VIEW INDEX PRIMARY KEY FOREIGN REFERENCES DEFAULT CHECK UNIQUE TRUNCATE BEGIN COMMIT ROLLBACK CAST COUNT SUM AVG MIN MAX COALESCE NULLIF EXTRACT DATE_TRUNC ROW_NUMBER RANK DENSE_RANK LAG LEAD").split(" "));
+const sqlTokens = /(?<comment>--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<string>\$([a-z_][\w]*)?\$[\s\S]*?(?:\$\2\$|$)|'(?:''|[^'])*(?:'|$))|"(?:""|[^"])*(?:"|$)|(?<number>\b\d+(?:\.\d+)?(?:e[+-]?\d+)?\b)|(?<word>[a-z_][\w$]*)/gi;
+
+function syncEditorScroll() {
+  const editor = $("#sqlEditor");
+  $("#sqlHighlight").scrollTop = editor.scrollTop;
+  $("#sqlHighlight").scrollLeft = editor.scrollLeft;
+  $("#lineNums").scrollTop = editor.scrollTop;
+}
+
+function updateEditor() {
+  const sql = $("#sqlEditor").value;
+  const lines = sql.split("\n").length;
+  $("#lineNums").textContent = Array.from({ length: lines }, (_, index) => index + 1).join("\n");
+  const highlighted = document.createDocumentFragment();
+  let end = 0;
+  for (const token of sql.matchAll(sqlTokens)) {
+    highlighted.append(sql.slice(end, token.index));
+    const { comment, string, number, word } = token.groups;
+    const kind = comment ? "comment" : string ? "string" : number ? "number"
+      : word && sqlKeywords.has(word.toUpperCase()) ? "keyword" : null;
+    if (kind) {
+      const span = document.createElement("span");
+      span.className = "sql-" + kind;
+      span.textContent = token[0];
+      highlighted.append(span);
+    } else {
+      highlighted.append(token[0]);
+    }
+    end = token.index + token[0].length;
+  }
+  highlighted.append(sql.slice(end), "\u200b");
+  $("#sqlHighlight").replaceChildren(highlighted);
+  syncEditorScroll();
+}
+
+function cellText(value) {
+  if (value === null || value === undefined) return "NULL";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
+const POSTGRES_DATE_OID = 1082;
+const POSTGRES_TIMESTAMP_OID = 1114;
+const POSTGRES_TIMESTAMPTZ_OID = 1184;
+
+function temporalCellText(value, type) {
+  const dateOnly = type === POSTGRES_DATE_OID;
+  const hasTimeZone = type === POSTGRES_TIMESTAMPTZ_OID;
+  const isDateObject = value instanceof Date;
+  if (!isDateObject && !dateOnly && !hasTimeZone && type !== POSTGRES_TIMESTAMP_OID) return null;
+
+  const iso = isDateObject ? value.toJSON() : value;
+  if (typeof iso !== "string") return null;
+  const parts = /^([+-]?\d{4,6})-(\d{2})-(\d{2})(?:[T ](\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}(?::?\d{2})?)?)?$/.exec(iso);
+  if (!parts) return null;
+
+  const [, year, month, day, time, fraction = "", offset] = parts;
+  const date = `${day}/${month}/${year}`;
+  if (dateOnly || !time) return date;
+  const zone = offset && type !== POSTGRES_TIMESTAMP_OID ? (offset === "Z" ? " UTC" : ` ${offset}`) : "";
+  return `${date} ${time}${/^\.0+$/.test(fraction) ? "" : fraction}${zone}`;
+}
+
+let selectedTopic = "";
+const inputSamples = new Map();
+const expectedSamples = new Map();
+
+function renderExamples() {
+  const input = $("#sampleInput");
+  const output = $("#sampleExpected");
+  input.replaceChildren();
+  output.replaceChildren();
+  for (const { name, description } of currentExercise.tables) {
+    const block = document.createElement("section");
+    block.className = "sample-block";
+    const sample = inputSamples.get(name);
+    const title = document.createElement("h3");
+    title.textContent = name;
+    const context = document.createElement("p");
+    context.textContent = description;
+    block.append(title, context);
+    if (sample) {
+      block.append(buildPagedTable(sample.rows, sample.fields));
+    }
+    input.append(block);
+  }
+  const expected = expectedSamples.get(currentExercise.id);
+  if (expected) {
+    const note = document.createElement("p");
+    note.textContent = `${expected.rows.length} dòng trên dữ liệu mẫu.`;
+    output.append(note, buildPagedTable(expected.rows, expected.fields));
+  } else {
+    output.textContent = "Đang nạp dữ liệu mẫu…";
+  }
+}
+function buildPagedTable(rows, fields, columns = fields.map(field => field.name)) {
+  const columnTypes = new Map(fields.map(field => [field.name, Number(field.dataTypeID)]));
+  const container = document.createElement("div");
+  container.className = "paged-table";
+  const pageSize = 5;
+  const pageCount = Math.ceil(rows.length / pageSize);
+  let page = 0;
+  const tableSlot = document.createElement("div");
+  tableSlot.className = "table-scroll";
+  tableSlot.tabIndex = 0;
+  tableSlot.setAttribute("role", "region");
+  tableSlot.setAttribute("aria-label", "Bảng dữ liệu có thể cuộn");
+  container.append(tableSlot);
+  if (pageCount <= 1) {
+    tableSlot.append(buildResultTable(rows, columns, columnTypes));
+    return container;
+  }
+  const controls = document.createElement("div");
+  controls.className = "table-pagination";
+  const previous = document.createElement("button");
+  const next = document.createElement("button");
+  const status = document.createElement("span");
+  status.setAttribute("aria-live", "polite");
+  previous.type = next.type = "button";
+  previous.className = next.className = "quiet-btn";
+  previous.textContent = "‹ Trước";
+  next.textContent = "Sau ›";
+  function renderPage() {
+    const offset = page * pageSize;
+    tableSlot.replaceChildren(buildResultTable(rows.slice(offset, offset + pageSize), columns, columnTypes));
+    tableSlot.scrollTop = 0;
+    previous.disabled = page === 0;
+    next.disabled = page === pageCount - 1;
+    status.textContent = `${offset + 1}–${Math.min(offset + pageSize, rows.length)} / ${rows.length} dòng`;
+  }
+  previous.addEventListener("click", () => { page -= 1; renderPage(); });
+  next.addEventListener("click", () => { page += 1; renderPage(); });
+  controls.append(previous, status, next);
+  container.append(controls);
+  renderPage();
+  return container;
+}
+
+function buildResultTable(rows, columns, columnTypes) {
+  const table = document.createElement("table");
+  table.className = "result-table";
+  const thead = document.createElement("thead");
+  const headerRow = document.createElement("tr");
+  columns.forEach((column) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    if (numericTypes.has(columnTypes.get(column))) th.classList.add("numeric-cell");
+    th.textContent = column;
+    headerRow.append(th);
+  });
+  thead.append(headerRow);
+  const tbody = document.createElement("tbody");
+  rows.slice(0, 500).forEach((row) => {
+    const tr = document.createElement("tr");
+    columns.forEach((column) => {
+      const td = document.createElement("td");
+      const value = row[column];
+      const type = columnTypes.get(column);
+      const temporalText = temporalCellText(value, type);
+      td.textContent = temporalText ?? cellText(value);
+      if (numericTypes.has(type)) td.classList.add("numeric-cell");
+      if (temporalText !== null) td.classList.add("date-cell");
+      if (value == null) td.classList.add("null-cell");
+      tr.append(td);
+    });
+    tbody.append(tr);
+  });
+  table.append(thead, tbody);
+  return table;
+}
+
+const numericTypes = new Set([20, 21, 23, 26, 700, 701, 1700]);
+
+function showResult(result, elapsed) {
+  const rows = result?.rows || [];
+  const fields = result?.fields || [];
+  const columns = rows.length ? Object.keys(rows[0]) : fields.map((field) => field.name);
+  $("#rowCount").textContent = `${rows.length} dòng · ${elapsed} ms`;
+  const message = document.createElement("div");
+  message.className = "result-message success";
+  message.textContent = rows.length ? "Truy vấn chạy thành công." : "Truy vấn chạy thành công, không có dòng kết quả.";
+    const content = [message];
+  const expected = expectedSamples.get(currentExercise.id);
+  if (expected && fields.length) {
+    const expectedColumns = expected.fields.map(field => field.name);
+    const columnsMatch = JSON.stringify(columns) === JSON.stringify(expectedColumns);
+    const rowKeys = (items) => items.map(row => JSON.stringify(expectedColumns.map(column => {
+      const value = row[column];
+      return value == null ? null : cellText(value);
+    })));
+    const actualKeys = rowKeys(rows);
+    const expectedKeys = rowKeys(expected.rows);
+    const ordered = currentExercise.ordered;
+    if (!ordered) {
+      actualKeys.sort();
+      expectedKeys.sort();
+    }
+    const matches = columnsMatch && JSON.stringify(actualKeys) === JSON.stringify(expectedKeys);
+    message.className = matches ? "result-message success" : "result-message error";
+    message.textContent = matches
+      ? "Kết quả khớp với dữ liệu mẫu."
+      : "Kết quả chưa khớp với bảng tham khảo. Kiểm tra tên cột, số dòng và giá trị.";
+    if (matches && !done.has(currentExercise.id)) {
+      done.add(currentExercise.id);
+      saveProgress();
+      renderExerciseList();
+    }
+  }
+  if (columns.length) {
+    const table = buildPagedTable(rows, fields, columns);
+    content.push(table);
+  }
+  $("#output").replaceChildren(...content);
+}
+
+async function runQuery() {
+  const button = $("#runButton");
+  if (button.disabled) return;
+  const version = databaseVersion;
+  const sql = $("#sqlEditor").value.trim();
+  if (!sql) {
+    showError("Viết câu SQL trước rồi bấm chạy nhé.");
+    return;
+  }
+  drafts[currentExercise.id] = $("#sqlEditor").value;
+  saveProgress();
+  button.disabled = true;
+  button.textContent = "Đang chạy…";
+  const started = performance.now();
+  const execution = db.exec(sql);
+  databaseWork = execution.catch(() => {});
+  try {
+    const results = await execution;
+    const result = [...results].reverse().find((item) => item?.rows?.length || item?.fields?.length) || results.at(-1) || { rows: [] };
+    if (databaseVersion === version) showResult(result, Math.round(performance.now() - started));
+  } catch (error) {
+    if (databaseVersion === version) showError(error?.message || String(error));
+  } finally {
+    if (databaseVersion === version) {
+      button.disabled = false;
+      button.textContent = "▶ Chạy truy vấn";
+    }
+  }
+}
+
+function showError(message) {
+  $("#rowCount").textContent = "";
+  const error = document.createElement("div");
+  error.className = "result-message error";
+  error.textContent = `Lỗi SQL: ${message}`;
+  $("#output").replaceChildren(error);
+}
+
+function loadExerciseDatabase(exercise) {
+  const version = ++databaseVersion;
+  const runButton = $("#runButton");
+  const resetButton = $("#resetButton");
+  runButton.disabled = resetButton.disabled = true;
+  runButton.textContent = "Đang nạp dữ liệu…";
+  inputSamples.clear();
+  expectedSamples.clear();
+  renderExamples();
+
+  databaseWork = databaseWork.then(async () => {
+    if (version !== databaseVersion) return;
+    try {
+      const { PGlite } = await import(PGLITE_CDN);
+      if (db) await db.close();
+      db = new PGlite();
+      await db.exec(exercise.seed);
+      const samples = new Map();
+      for (const { name } of exercise.tables) {
+        samples.set(name, await db.query("SELECT * FROM " + name + " ORDER BY 1"));
+      }
+      let expected;
+      if (exercise.changesData) {
+        await db.exec("BEGIN");
+        try {
+          expected = (await db.exec(exercise.query)).at(-1);
+        } finally {
+          await db.exec("ROLLBACK");
+        }
+      } else {
+        expected = await db.query(exercise.query);
+      }
+      if (version !== databaseVersion) return;
+      for (const [name, sample] of samples) inputSamples.set(name, sample);
+      if (expected) expectedSamples.set(exercise.id, expected);
+      renderExamples();
+      runButton.disabled = false;
+    } catch (error) {
+      if (version !== databaseVersion) return;
+      showError(error?.message || String(error));
+    } finally {
+      if (version === databaseVersion) {
+        runButton.textContent = "▶ Chạy truy vấn";
+        resetButton.disabled = false;
+        $("#loading")?.remove();
+      }
+    }
+  });
+}
+
+function resetDatabase() {
+  $("#output").innerHTML = '<div class="empty-output">Chạy truy vấn để xem kết quả của bài này.</div>';
+  $("#rowCount").textContent = "";
+  loadExerciseDatabase(currentExercise);
+}
+
+function wireEvents() {
+  const topicSelect = $("#topicSelect");
+  topicSelect.append(new Option("Tất cả chủ đề", ""));
+  for (const topic of new Set(exercises.map(exercise => exercise.topic))) {
+    topicSelect.append(new Option(topic, topic));
+  }
+  topicSelect.addEventListener("change", () => {
+    selectedTopic = topicSelect.value;
+    renderExerciseList();
+  });
+  $("#nextLesson").addEventListener("click", () => {
+    const next = exercises[currentExercise.position];
+    if (!next) return;
+    $("#search").value = "";
+    selectedTopic = "";
+    topicSelect.value = "";
+    activeFilter = "Tất cả";
+    renderFilters();
+    selectExercise(next);
+    $(".exercise.selected")?.scrollIntoView({ block: "nearest" });
+  });
+  $("#search").addEventListener("input", renderExerciseList);
+  $("#sqlEditor").addEventListener("input", () => {
+    drafts[currentExercise.id] = $("#sqlEditor").value;
+    localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
+    updateEditor();
+  });
+  $("#sqlEditor").addEventListener("scroll", syncEditorScroll);
+  $("#sqlEditor").addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      runQuery();
+    }
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const editor = event.currentTarget;
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      editor.setRangeText("  ", start, end, "end");
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  $("#runButton").addEventListener("click", runQuery);
+  $("#resetButton").addEventListener("click", resetDatabase);
+
+}
+
+function main() {
+  renderFilters();
+  renderExerciseList();
+  wireEvents();
+  selectExercise(currentExercise, true);
+}
+
+main();

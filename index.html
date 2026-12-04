@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <meta name="description" content="Ứng dụng luyện SQL từ cơ bản đến nâng cao, chạy PostgreSQL ngay trong trình duyệt.">
+  <title>SQL Lab — Luyện SQL từng bước</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20252d;background:#f5f6f8;font-synthesis:none;text-rendering:optimizeLegibility;--ink:#20252d;--muted:#737b88;--line:#e5e8ed;--paper:#fff;--accent:#5b55e7;--accent-soft:#efeeff;--green:#198754;--red:#c0394b;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh}button,input,textarea{font:inherit}button{cursor:pointer}a{color:inherit}.shell{min-height:100vh;display:grid;grid-template-columns:280px minmax(0,1fr)}
+    .sidebar{background:#fff;border-right:1px solid var(--line);padding:22px 16px;display:flex;flex-direction:column;gap:20px;min-height:100vh}.brand{display:flex;align-items:center;gap:11px;padding:0 8px}.brand-mark{width:36px;height:36px;border-radius:11px;background:#25253a;color:#fff;display:grid;place-items:center;font:700 16px var(--mono)}.brand-name{font-weight:750;letter-spacing:-.03em}.brand-sub{font-size:11px;color:var(--muted);margin-top:2px}.progress-card{border:1px solid var(--line);border-radius:14px;padding:14px}.progress-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}.progress-top strong{color:var(--ink)}.track{height:6px;background:#edf0f3;border-radius:8px;margin-top:11px;overflow:hidden}.track>i{display:block;height:100%;width:0;background:var(--accent);border-radius:8px;transition:width .2s}.search-wrap{position:relative}.search-wrap span{position:absolute;left:12px;top:9px;color:#9098a4;font-size:14px}.search{width:100%;border:1px solid var(--line);border-radius:10px;background:#fafbfc;padding:9px 10px 9px 34px;outline:none;font-size:13px}.search:focus,textarea:focus{border-color:#9c98f1;box-shadow:0 0 0 3px #efeeff}.filters{display:flex;gap:6px;flex-wrap:wrap}.filter{border:1px solid var(--line);background:#fff;color:#6e7684;border-radius:999px;padding:6px 10px;font-size:11px}.filter.active{background:#25253a;color:#fff;border-color:#25253a}.list-label{display:flex;justify-content:space-between;color:#9299a5;font-size:10px;text-transform:uppercase;letter-spacing:.09em;padding:0 8px}.exercise-list{overflow:auto;display:flex;flex-direction:column;gap:3px;max-height:calc(100vh - 300px);padding-right:2px}.exercise{border:0;background:transparent;text-align:left;width:100%;border-radius:9px;padding:9px 10px;display:flex;gap:9px;align-items:flex-start;color:#535b68;font-size:12px;line-height:1.42}.exercise:hover{background:#f6f7f9}.exercise.selected{background:var(--accent-soft);color:#3731b9}.exercise.done .ex-number{color:var(--green)}.ex-number{font:11px var(--mono);color:#a1a8b2;min-width:26px;padding-top:1px}.sidebar-foot{font-size:11px;color:#8b929e;line-height:1.55;margin-top:auto;padding:0 8px}.sidebar-foot b{color:#525b67;font-weight:600}
+    .main{min-width:0;padding:28px clamp(18px,4vw,56px) 56px}.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.crumb{font-size:12px;color:var(--muted)}.top-actions{display:flex;gap:8px}.quiet-btn{border:1px solid var(--line);background:#fff;border-radius:9px;color:#5e6672;padding:8px 11px;font-size:12px}.quiet-btn:hover{border-color:#c9cdd5}.hero{max-width:1000px;margin:0 auto}.eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent)}h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.045em;line-height:1.14;margin:12px 0 10px}.description{color:#666f7b;line-height:1.65;font-size:14px;max-width:780px;margin:0}.exercise-meta{display:flex;gap:7px;margin-top:14px;flex-wrap:wrap}.pill{font-size:11px;color:#69717e;background:#eceff3;border-radius:999px;padding:5px 9px}.workspace{margin-top:25px;display:grid;grid-template-columns:minmax(0,1.22fr) minmax(260px,.78fr);gap:14px;align-items:start}.panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}.panel-head{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line)}.panel-title{font-size:12px;font-weight:700}.panel-note{color:#9299a5;font-size:10px}.editor-wrap{position:relative}.line-nums{position:absolute;inset:13px auto 14px 13px;color:#72798a;font:12px/1.7 var(--mono);text-align:right;pointer-events:none;user-select:none}.sql-editor{display:block;width:100%;min-height:250px;resize:vertical;border:0;outline:0;padding:12px 15px 16px 47px;background:#1f2230;color:#e6e9f0;font:13px/1.7 var(--mono);tab-size:2;white-space:pre;overflow:auto}.sql-editor::placeholder{color:#757c8d}.sql-editor:focus{box-shadow:none}.editor-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 13px;border-top:1px solid #353948;background:#282b39;color:#9ba2b2;font-size:10px}.editor-actions{display:flex;gap:7px}.editor-btn{border:1px solid #45495a;background:transparent;color:#d9dce5;border-radius:7px;padding:6px 9px;font-size:11px}.run-btn{border:0;background:#716bff;color:#fff;border-radius:7px;padding:7px 12px;font-size:11px;font-weight:700}.run-btn:disabled{opacity:.55;cursor:wait}.output-panel{margin-top:14px}.output-content{min-height:110px;padding:14px;overflow:auto}.empty-output{color:#9299a5;font-size:12px;line-height:1.6}.result-message{font-size:12px;margin-bottom:10px;color:#69717d}.result-message.error{color:var(--red)}.result-message.success{color:var(--green)}.result-table{border-collapse:collapse;width:100%;font-size:11px;white-space:nowrap}.result-table th{text-align:left;background:#f6f7f9;color:#626b77;font-weight:650}.result-table th,.result-table td{padding:8px 10px;border-bottom:1px solid #eceef1}.result-table td{font-family:var(--mono);color:#39424f}.row-count{font-size:10px;color:#9299a5}.load-screen{position:fixed;inset:0;background:#f5f6f8;display:grid;place-items:center;z-index:5}.load-box{text-align:center;color:#6a7280;font-size:13px}.loader{width:25px;height:25px;border:3px solid #dddff1;border-top-color:var(--accent);border-radius:50%;margin:0 auto 12px;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+    @media(max-width:900px){.shell{grid-template-columns:235px minmax(0,1fr)}.workspace{grid-template-columns:1fr}.exercise-list{max-height:35vh}.sidebar{padding:17px 12px}.main{padding:22px 18px 40px}}
+    @media(max-width:650px){.shell{display:block}.sidebar{min-height:unset;border-right:0;border-bottom:1px solid var(--line);padding:13px 14px;gap:12px}.brand{padding:0}.progress-card,.sidebar-foot,.list-label{display:none}.exercise-list{max-height:190px}.filters{flex-wrap:nowrap;overflow:auto}.filter{white-space:nowrap}.main{padding:18px 14px 35px}.topbar{margin-bottom:22px}.crumb{font-size:11px}.top-actions .quiet-btn{padding:7px 8px;font-size:10px}.workspace{margin-top:19px}.sql-editor{min-height:205px;font-size:12px}.panel-head{height:42px}}
+    :root{background:#f0f4f7;--ink:#142334;--muted:#516277;--line:#d8e1e9;--accent:#087e72;--accent-soft:#e1f5ef}
+    .shell{grid-template-columns:300px minmax(0,1fr)}
+    .sidebar{position:sticky;top:0;height:100dvh;min-height:0;gap:14px;padding:22px 18px}
+    .brand-mark,.filter.active{background:#12394a;border-color:#12394a}
+    .brand-name{font-size:20px}.brand-sub,.progress-top{font-size:13px}
+    .exercise-list{flex:1;min-height:0;max-height:none}
+    .exercise{font-size:14px;padding:11px 10px}.exercise.selected{color:#075c54;box-shadow:inset 3px 0 var(--accent)}
+    .ex-number,.list-label{color:#5d7084}.search,.filter{font-size:13px}
+    .topbar{max-width:1200px;margin:0 auto 16px;flex-wrap:wrap;gap:10px}
+    .hero{max-width:1200px}h1{color:var(--ink);letter-spacing:-.025em}
+    .description{font-size:16px;color:#405368}.pill{background:#e3ebf1;color:#405368}
+    .workspace{grid-template-columns:minmax(0,1fr) minmax(200px,245px);grid-template-areas:"editor" "results";gap:16px}
+    .editor-panel{grid-area:editor}.output-panel{grid-area:results;margin:0}
+    .panel{min-width:0;box-shadow:0 2px 8px #1423340a}
+    .panel-title{font-size:15px}.panel-note,.row-count{font-size:12px;color:#53667b}
+    .sql-editor{background:#142334;font-size:15px;min-height:200px}.line-nums{font-size:15px;color:#a0b1c3}
+    .editor-foot{justify-content:flex-end}
+    .run-btn{background:#087e72;padding:10px 14px;font-size:14px}.run-btn:hover:enabled{background:#05645b}
+    .quiet-btn,.empty-output,.result-table{font-size:13px}
+    .empty-output{color:#53667b}.result-table tbody tr:nth-child(even){background:#f5f8fa}
+    :is(button,input,textarea,summary):focus-visible{outline:2px solid #008e80;outline-offset:-2px}
+    @media(max-width:1050px){.shell{grid-template-columns:240px minmax(0,1fr)}.workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"editor" "results"}}
+    @media(max-width:650px){.sidebar{position:static;height:auto;padding:12px 14px}.exercise-list{max-height:150px}.editor-foot{padding:8px}.panel-note{font-size:11px}}
+  .prompt-card{margin-top:12px;padding:16px 20px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px}.prompt-card h1{margin:0 0 10px;font-size:26px}.prompt-card h2{margin:0 0 4px;font-size:13px;color:var(--accent)}.prompt-card .description{font-size:18px;color:var(--ink);font-weight:600}
+  .examples{margin-top:12px;padding:14px 18px;display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}.examples>div{overflow:auto}.examples h2{font-size:15px;margin:0 0 6px}.examples summary{cursor:pointer}.examples p,.examples summary{font-size:13px;margin:4px 0}@media(max-width:950px){.examples{grid-template-columns:1fr}}
+.prompt-card p{margin:0 0 14px;line-height:1.55}.prompt-card p:last-child{margin-bottom:0}.examples{grid-template-columns:minmax(0,1fr);gap:0;padding:0}.examples>details{min-width:0;padding:12px 16px}.examples>details+details{border-top:1px solid var(--line)}.examples>details>summary{font-size:15px;font-weight:700}.examples details div{overflow:auto}
+    .mode-label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:700}
+    .mode-label select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--line);background:white;color:var(--ink);font:inherit}
+    .topic-heading{margin:12px 8px 4px;color:#385366;font-size:12px}
+    .hint{margin-top:10px;padding:10px 14px;border:1px solid #b9ddd4;border-radius:8px;background:#e9f7f3}
+    .hint summary{cursor:pointer;font-weight:650}.hint p{margin:8px 0 0}
+    .next-btn{background:#087e72;color:white;border-color:#087e72;font-weight:650}
+    .next-btn:disabled{opacity:.5;cursor:default}
+    .top-actions{flex-wrap:wrap}
+      .hero{display:grid;grid-template-columns:minmax(300px,.94fr) minmax(340px,1.06fr);gap:22px;align-items:start;max-width:1440px}
+    .topbar{max-width:1440px}.lesson-pane{min-width:0}.workspace{margin-top:0;grid-template-columns:minmax(0,1fr);grid-template-areas:"editor" "results"}
+    .main{padding-inline:clamp(16px,2.2vw,34px)}.shell{grid-template-columns:248px minmax(0,1fr)}
+    .prompt-card{border-left-width:1px;border-top:4px solid var(--accent);padding:20px}.prompt-card h1{font-size:28px}.prompt-card h2{margin-top:12px}.prompt-card .description{font-size:16px;font-weight:600}
+    .examples{background:#fff}.examples>details>summary{padding-block:3px}.sample-table{max-height:265px;overflow:auto}.sample-toggle{margin:6px 0 12px}
+    .sql-editor{min-height:285px}
+    @media(max-width:1050px){.hero{grid-template-columns:minmax(0,1fr)}.workspace{margin-top:4px}}
+    @media(max-width:650px){.shell{display:block}.main{padding-inline:14px}.sql-editor{min-height:230px}}
+      :root{--ink:#1c2440;--muted:#586482;--line:#dfe5f2;--accent:#4338ca;--accent-soft:#e8e7ff;background:#f3f5fb;color:var(--ink)}
+    .shell{grid-template-columns:236px minmax(0,1fr)}
+    .sidebar{background:#141b32;border:0;color:#f2f5ff;gap:12px;padding:20px 14px}
+    .brand{padding:0 3px}.brand-mark{background:#7168f5;color:#fff}.brand-sub,.progress-top,.sidebar-foot,.list-label{color:#bac5df}
+    .progress-card{border-color:#36425f;background:#202942}.progress-top strong{color:#fff}.track{background:#384568}.track>i{background:#9992ff}
+    .mode-label{color:#bac5df}.mode-label select,.search{background:#222c47;color:#fff;border-color:#445171}.search::placeholder{color:#bac5df}
+    .filter{background:transparent;border-color:#445171;color:#d9e2fa}.filter.active{background:#4038a1;border-color:#746bf0}
+    .topic-heading{color:#aebcf2}.exercise{color:#e0e8fa;padding:9px 8px;font-size:13px}.ex-number{color:#a7b5d2}.exercise:hover{background:#283350}.exercise.selected{color:#fff;background:#363384;box-shadow:inset 3px 0 #a49aff}
+    .main{padding-top:16px}.topbar{min-height:46px;margin-bottom:12px}.quiet-btn{color:#3d4864}.next-btn,.run-btn{background:#4338ca;border-color:#4338ca;color:#fff}.run-btn:hover:enabled,.next-btn:hover:enabled{background:#352aa7}
+    .hero{gap:14px;grid-template-columns:minmax(275px,.86fr) minmax(340px,1.14fr)}
+    .lesson-pane{background:white;border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 3px 12px #1d28500e}
+    .prompt-card{padding:0;margin-top:12px;border:0;border-radius:0}.prompt-card h1{font-size:27px;line-height:1.2;margin-bottom:18px}
+    .prompt-card h2,.lesson-view h2{font-size:14px;color:#3d4770}.prompt-card .description{padding:10px 12px;background:#f0efff;border-radius:8px;font-weight:600}
+    .lesson-view{min-width:0;overflow:auto}.lesson-view h2{margin:0 0 10px}.lesson-view details{border-bottom:1px solid var(--line);padding:8px 0}.lesson-view summary{cursor:pointer;font-weight:650;font-size:13px}
+    #sampleExpected{overflow:auto}#sampleExpected p{font-size:13px;color:var(--muted)}
+    .sql-editor{background:#131b31;color:#edf0ff;min-height:300px}.editor-foot{background:#202a44}.panel-head{height:44px}
+    .output-content{max-height:340px}.hint{background:#f0efff;border-color:#d8d4fa}
+    [hidden]{display:none!important}
+    @media(max-width:1000px){.hero{grid-template-columns:minmax(0,1fr)}.lesson-pane{padding:14px}}
+    @media(max-width:650px){.sidebar{height:auto}.exercise-list{max-height:130px}.topbar{gap:6px}.top-actions .quiet-btn{font-size:12px}}
+      .hero{grid-template-columns:minmax(0,1.18fr) minmax(0,1fr)}
+    .lesson-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+    .lesson-data .lesson-view{border:1px solid var(--line);border-radius:10px;padding:10px;overflow:visible}
+    .lesson-data h2{margin-bottom:8px}.lesson-data p{font-size:12px;line-height:1.45;color:var(--muted)}
+    .sample-block p{margin:4px 0 8px}
+    @media(max-width:1050px){.hero{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:650px){.lesson-data{grid-template-columns:minmax(0,1fr)}}
+      .hero{display:flex;flex-direction:column;align-items:stretch;gap:16px;max-width:1150px}
+    .topbar{max-width:1150px}
+    .lesson-pane{padding:18px 20px}
+    .prompt-card{max-width:850px}
+    .lesson-data{gap:14px}
+    .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"editor results";gap:14px}
+    .sql-editor{height:220px;min-height:180px}
+    .output-content{min-height:220px;max-height:320px}
+    .exercise-meta{display:none}
+    @media(max-width:1000px){.workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"editor" "results"}.output-content{min-height:100px}}
+    @media(max-width:650px){.lesson-pane{padding:12px}}
+    .output-content{max-height:none;min-height:0;overflow:visible}
+    .result-table{table-layout:fixed;white-space:normal;font-size:13px}
+    .result-table th,.result-table td{overflow-wrap:anywhere;vertical-align:top;padding:7px 8px}
+  .result-table td.date-cell{white-space:nowrap;overflow-wrap:normal}
+    .result-table th{color:#263653}.result-table tbody tr:nth-child(even){background:#f0f3fb}
+    .table-pagination{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-top:8px;color:var(--muted);font-size:12px}
+    .table-pagination button:disabled{opacity:.5;cursor:default}
+
+      .main{min-width:0;padding-inline:clamp(14px,1.3vw,24px)}
+    .topbar,.hero,.prompt-card,.prompt-card .description{width:100%;max-width:none}
+    .topbar,.hero{margin-inline:0}
+    .lesson-data>*,.workspace>*{min-width:0}
+    .editor-wrap{background:#131b31;isolation:isolate}
+    .sql-editor,.sql-highlight{font:15px/1.7 var(--mono);font-variant-ligatures:none;tab-size:2;white-space:pre;padding:12px 15px 16px 47px}
+    .sql-highlight{position:absolute;inset:0;margin:0;color:#edf0ff;overflow:hidden;pointer-events:none}
+    .sql-editor{position:relative;background:transparent;color:transparent;caret-color:#edf0ff}
+    .sql-editor::selection{background:#716bff66}
+    .line-nums{inset:12px auto 0 13px;overflow:hidden;white-space:pre;z-index:1}
+    .sql-keyword{color:#c9a9ff}.sql-string{color:#a8e7ad}.sql-number{color:#ffd18f}.sql-comment{color:#a0acc6}
+    .exercise .done-label{margin-left:auto;white-space:nowrap;color:#a8e7ad;font-size:11px}
+    .done-pill{color:#17603e;background:#d9f5e6}
+    .workspace{grid-template-columns:minmax(0,1fr);grid-template-areas:"editor" "samples" "results"}
+    .workspace .lesson-data{grid-area:samples;margin:0;align-self:start}
+    @media(min-width:880px){
+      .workspace{grid-template-columns:minmax(235px,2fr) minmax(0,3fr);grid-template-areas:"editor samples" "results samples";grid-template-rows:auto 1fr}
+      .workspace .lesson-data{grid-template-columns:minmax(0,1fr)}
+    }
+    .workspace .lesson-data{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:14px}
+    .lesson-data .lesson-view{padding:0;border:0}
+    .lesson-data .lesson-view + .lesson-view{padding-top:16px;border-top:1px solid var(--line);border-radius:0}
+    .sample-block + .sample-block{margin-top:16px}
+    .sample-block h3{margin:0;font:700 13px var(--mono)}
+    .table-scroll{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+    .table-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .result-table{table-layout:auto;border-collapse:separate;border-spacing:0;white-space:nowrap;font-size:13px}
+    .result-table th,.result-table td{padding:9px 12px;overflow-wrap:normal;color:#25314b}
+    .result-table th{position:sticky;top:0;z-index:1;background:#edf0f8;font:600 12px var(--mono)}
+    .result-table td{font-family:inherit}
+    .result-table .numeric-cell{text-align:right;font-variant-numeric:tabular-nums}
+    .result-table .null-cell{color:#66738d;font-style:italic}
+    .result-table tbody tr:nth-child(even){background:#f6f8fc}
+    .result-table tbody tr:hover{background:#eef1ff}
+    .result-table tbody tr:last-child td{border-bottom:0}
+    :root{--ink:#111827;--muted:#374151;--line:#a8b3c3;--accent:#1e40af;--accent-soft:#dbeafe;background:#eef2f6;color:var(--ink)}
+    .description,.crumb,.panel-note,.row-count,.empty-output,.result-message,#sampleExpected p{color:var(--muted)}
+    .prompt-card h2,.lesson-view h2,.quiet-btn{color:var(--ink)}
+    .prompt-card .description{background:#e8f0ff;color:#172554}
+    .sidebar,.editor-wrap{background:#111827}
+    .brand-sub,.progress-top,.sidebar-foot,.list-label,.mode-label,.topic-heading,.ex-number{color:#d0d9e8}
+    .progress-card,.mode-label select,.search{background:#202b3c;border-color:#8794a8}
+    .search::placeholder{color:#d0d9e8}
+    .filter{border-color:#8794a8;color:#fff}
+    .exercise.selected,.filter.active{background:#244a8f;color:#fff;border-color:#a7c6ff}
+    .exercise.selected{box-shadow:inset 3px 0 #a7c6ff}
+    .brand-mark,.next-btn,.run-btn{background:#1e40af;border-color:#1e40af;color:#fff}
+    .run-btn:hover:enabled,.next-btn:hover:enabled{background:#172554}
+    .editor-foot{background:#202b3c;color:#e5eaf3;font-size:12px}
+    .sql-editor::placeholder,.line-nums{color:#acbad0}
+    .result-table th{background:#24344d;color:#fff}
+    .result-table td{color:#111827}
+    .result-table tbody tr:nth-child(even){background:#edf2f8}
+    .result-table .null-cell{color:#475569}
+    .workspace .lesson-data,.workspace .output-content{
+      overflow:auto;
+      overscroll-behavior:contain;
+      scrollbar-gutter:stable;
+    }
+    .workspace .sql-editor{height:170px;min-height:132px}
+    .workspace .output-content{max-height:clamp(150px,30dvh,280px);padding:12px}
+    .workspace .lesson-data{align-content:start;max-height:clamp(340px,72dvh,760px);padding:16px}
+    .lesson-data .lesson-view h2{font-size:16px}
+    .lesson-data .result-table{font-size:14px}
+    .lesson-data .result-table th{font-size:13px}
+    .problem-brief{max-width:75ch;line-height:1.65;margin:6px 0}
+    .problem-brief strong{color:var(--ink)}
+    .sample-block p{margin:6px 0 10px;padding:8px 10px;background:#f1f5fb;border-left:3px solid #6b8ac5;border-radius:0 6px 6px 0;font-size:13px;line-height:1.55}
+    .workspace .table-scroll{max-height:none;overscroll-behavior-x:contain}
+    .sql-editor,.exercise-list{overscroll-behavior:contain}
+    .workspace :is(.lesson-data,.output-content):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+    :is(button,input,textarea,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+    @media(forced-colors:active){.sql-highlight{display:none}.sql-editor{color:CanvasText;caret-color:CanvasText}}
+</style>
+</head>
+<body>
+  <div class="load-screen" id="loading"><div class="load-box"><div class="loader"></div><div id="loadingText">Đang khởi tạo PostgreSQL trong trình duyệt…</div></div></div>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">SQL</div><div><div class="brand-name">SQL Lab</div><div class="brand-sub">Học bằng cách thực hành</div></div></div>
+      <div class="progress-card"><div class="progress-top"><span>Tiến độ học</span><strong id="progressText"></strong></div><div class="track"><i id="progressBar"></i></div></div>
+      <label class="search-wrap"><span>⌕</span><input class="search" id="search" type="search" placeholder="Tìm bài tập…" autocomplete="off"></label>
+      <div class="filters" id="filters"></div><label class="mode-label">Chủ đề<select id="topicSelect"></select></label>
+      <div class="list-label"><span>Danh sách bài</span><span id="listCount"></span></div>
+      <nav class="exercise-list" id="exerciseList" aria-label="Danh sách bài tập"></nav>
+      <div class="sidebar-foot">Tiến độ được lưu trong trình duyệt này.</div>
+    </aside>
+    <main class="main">
+      <div class="topbar"><div class="crumb">Lộ trình <span aria-hidden="true">/</span> <span id="crumbLevel">Cơ bản</span></div><div class="top-actions"><button class="quiet-btn next-btn" id="nextLesson">Bài tiếp theo →</button><button class="quiet-btn" id="resetButton">↺ Đặt lại dữ liệu</button></div></div>
+      <section class="hero"><div class="lesson-pane">
+          
+        <div class="eyebrow"><span class="dot"></span><span id="eyebrowText">Bài 001 · Cơ bản</span><span class="pill done-pill" id="lessonStatus" role="status" hidden>✓ Đã làm</span></div>
+        <div class="prompt-card">
+          <h1 id="exerciseTitle">Đề bài</h1>
+          <h2>Bối cảnh bài toán</h2>
+          <p class="problem-brief"><strong>Dữ liệu đang có.</strong> <span id="exerciseDataContext"></span></p>
+          <p class="problem-brief"><strong>Việc cần làm.</strong> <span id="exerciseContext" aria-live="polite"></span></p>
+        </div>
+        <div class="exercise-meta"><span class="pill" id="topicPill"></span><span class="pill">PostgreSQL</span><span class="pill" id="difficultyPill"></span></div>
+        </div><div class="workspace" aria-label="Thực hành SQL">
+          <section class="panel editor-panel">
+            <div class="panel-head"><span class="panel-title">Trình soạn SQL</span><span class="panel-note">Ctrl / ⌘ + Enter để chạy</span></div>
+            <div class="editor-wrap"><pre class="sql-highlight" id="sqlHighlight" aria-hidden="true"></pre><div class="line-nums" id="lineNums" aria-hidden="true">1</div><textarea id="sqlEditor" class="sql-editor" wrap="off" spellcheck="false" aria-label="Trình soạn SQL" placeholder="Viết câu SQL ở đây…"></textarea></div>
+            <div class="editor-foot"><button class="run-btn" id="runButton">▶ Chạy truy vấn</button></div>
+          </section>
+          <section class="lesson-data" tabindex="0" aria-label="Dữ liệu mẫu">
+            <section class="lesson-view">
+              <h2>Dữ liệu đầu vào</h2>
+              <div id="sampleInput"></div>
+            </section>
+            <section class="lesson-view">
+              <h2>Kết quả tham khảo</h2>
+              <div id="sampleExpected"></div>
+            </section>
+          </section>
+        <section class="panel output-panel">
+          <div class="panel-head"><span class="panel-title">Kết quả chạy</span><span class="row-count" id="rowCount"></span></div>
+          <div class="output-content" id="output" role="region" tabindex="0" aria-label="Kết quả truy vấn"><div class="empty-output">Kết quả truy vấn sẽ hiện ở đây. Bắt đầu bằng cách viết SQL rồi bấm <b>Chạy truy vấn</b>.</div></div>
+        </section>
+
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="./app.js?v=20"></script>
+</body>
+</html>
