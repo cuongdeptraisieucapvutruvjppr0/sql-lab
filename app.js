@@ -456,6 +456,14 @@ function loadExerciseDatabase(exercise) {
 
 function wireEvents() {
   $("#viewAllData").addEventListener("click", showAllData);
+  const allDataDialog = $("#allDataDialog");
+  allDataDialog.addEventListener("click", (event) => {
+    if (event.target !== allDataDialog) return;
+    const { left, right, top, bottom } = allDataDialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom) {
+      allDataDialog.close();
+    }
+  });
   const topicSelect = $("#topicSelect");
   topicSelect.append(new Option("Tất cả chủ đề", ""));
   for (const topic of new Set(exercises.map(exercise => exercise.topic))) {
