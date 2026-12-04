@@ -155,6 +155,7 @@ const sqlTokens = /(?<comment>--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(?<string>\$([a-z
 
 let suggestions = [];
 let selectedSuggestion = 0;
+const suggestionMeasure = document.createElement("canvas").getContext("2d");
 
 function closeSuggestions() {
   suggestions = [];
@@ -188,6 +189,11 @@ function selectSuggestion(index) {
     option.setAttribute("aria-selected", String(position === index));
   }
   $("#sqlEditor").setAttribute("aria-activedescendant", list.children[index].id);
+  const option = list.children[index];
+  if (option.offsetTop < list.scrollTop) list.scrollTop = option.offsetTop;
+  if (option.offsetTop + option.offsetHeight > list.scrollTop + list.clientHeight) {
+    list.scrollTop = option.offsetTop + option.offsetHeight - list.clientHeight;
+  }
 }
 
 function acceptSuggestion(editor, index) {
@@ -198,21 +204,63 @@ function acceptSuggestion(editor, index) {
   closeSuggestions();
 }
 
-function updateSuggestions(editor, requested = false) {
+function positionSuggestions(editor) {
+  const list = $("#sqlSuggestions");
+  if (list.hidden) return;
+  const rect = editor.getBoundingClientRect();
+  const style = getComputedStyle(editor);
+  const lines = editor.value.slice(0, editor.selectionStart).split("\n");
+  suggestionMeasure.font = `${style.fontSize} ${style.fontFamily}`;
+  const tabWidth = suggestionMeasure.measureText(" ").width * Number(style.tabSize);
+  const width = lines.at(-1).split("\t").reduce((offset, part, index) =>
+    (index ? offset + tabWidth - offset % tabWidth : offset) + suggestionMeasure.measureText(part).width, 0);
+  const caretX = rect.left + parseFloat(style.paddingLeft) + width - editor.scrollLeft;
+  const lineBottom = rect.top + parseFloat(style.paddingTop) + lines.length * parseFloat(style.lineHeight) - editor.scrollTop;
+  const top = Math.min(rect.bottom, Math.max(rect.top, lineBottom)) + 4;
+  list.style.top = top + "px";
+  list.style.left = Math.max(8, Math.min(caretX, innerWidth - list.offsetWidth - 8)) + "px";
+  list.style.maxHeight = Math.max(0, Math.min(230, innerHeight - top - 8)) + "px";
+}
+
+function qualifiedColumns(editor) {
+  const qualifier = editor.value.slice(0, editor.selectionStart)
+    .match(/\b([a-z_][\w$]*)\s*\.\s*(?:[a-z_][\w$]*)?$/i)?.[1].toLowerCase();
+  if (!qualifier) return null;
+
+  const sql = editor.value.replace(sqlTokens, (...match) => {
+    const { string, comment } = match.at(-1);
+    return string || comment ? " ".repeat(match[0].length) : match[0];
+  });
+  const sources = /\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:[a-z_][\w$]*\s*\.\s*)?([a-z_][\w$]*)(?=(?:\s+(?:AS\s+)?([a-z_][\w$]*))?)/gi;
+  let table = qualifier;
+  for (const [, source, alias] of sql.matchAll(sources)) {
+    if (alias?.toLowerCase() === qualifier && !sqlKeywords.has(alias.toUpperCase())) {
+      table = source.toLowerCase();
+      break;
+    }
+  }
+  return inputSamples.get(table)?.fields.map(field => field.name) ?? [];
+}
+
+function updateSuggestions(editor) {
   const prefix = completionPrefix(editor).toUpperCase();
-  if ((!prefix && !requested) || editor.selectionStart !== editor.selectionEnd || insideSqlLiteral(editor)) {
+  if (editor.selectionStart !== editor.selectionEnd || insideSqlLiteral(editor)) {
     closeSuggestions();
     return;
   }
   const tableNames = currentExercise.tables.map(table => table.name);
-  const matches = (prefix ? [...sqlKeywords, ...tableNames] : [...tableNames, ...sqlKeywords])
+  const candidates = qualifiedColumns(editor) ?? (prefix ? [...sqlKeywords, ...tableNames] : [...tableNames, ...sqlKeywords]);
+  const matches = candidates
     .filter(word => word.toUpperCase().startsWith(prefix) && word.toUpperCase() !== prefix)
     .slice(0, 7);
   if (!matches.length) {
     closeSuggestions();
     return;
   }
-  if (matches.length === suggestions.length && matches.every((word, index) => word === suggestions[index])) return;
+  if (matches.length === suggestions.length && matches.every((word, index) => word === suggestions[index])) {
+    positionSuggestions(editor);
+    return;
+  }
   suggestions = matches;
   const list = $("#sqlSuggestions");
   list.replaceChildren(...suggestions.map((word, index) => {
@@ -225,6 +273,7 @@ function updateSuggestions(editor, requested = false) {
     return option;
   }));
   list.hidden = false;
+  positionSuggestions(editor);
   selectSuggestion(0);
 }
 
@@ -587,11 +636,6 @@ function loadExerciseDatabase(exercise) {
 }
 
 function wireEvents() {
-  $("#openSqlSuggestions").addEventListener("click", () => {
-    const editor = $("#sqlEditor");
-    editor.focus();
-    updateSuggestions(editor, true);
-  });
   $("#viewAllData").addEventListener("click", showAllData);
   const allDataDialog = $("#allDataDialog");
   allDataDialog.addEventListener("click", (event) => {
@@ -613,7 +657,7 @@ function wireEvents() {
   });
   $("#sqlEditor").addEventListener("input", (event) => {
     drafts[currentExercise.id] = event.currentTarget.value;
-    if (!event.isComposing) updateSuggestions(event.currentTarget);
+    if (suggestions.length && !event.isComposing) updateSuggestions(event.currentTarget);
     updateEditor();
     clearTimeout(draftSaveTimer);
     draftSaveTimer = setTimeout(saveDrafts, 250);
@@ -628,12 +672,18 @@ function wireEvents() {
     if (document.hidden) flushDrafts();
   });
   $("#sqlEditor").addEventListener("click", closeSuggestions);
-  $("#sqlEditor").addEventListener("scroll", syncEditorScroll);
+  $("#sqlEditor").addEventListener("scroll", (event) => {
+    syncEditorScroll();
+    positionSuggestions(event.currentTarget);
+  });
+  window.addEventListener("resize", closeSuggestions);
+  window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
     if (event.isComposing) return;
     if (event.ctrlKey && !event.altKey && event.code === "Space") {
       event.preventDefault();
-      updateSuggestions(event.currentTarget, true);
+      if (suggestions.length) closeSuggestions();
+      else updateSuggestions(event.currentTarget);
       return;
     }
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
