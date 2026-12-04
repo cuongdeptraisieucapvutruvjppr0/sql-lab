@@ -206,6 +206,7 @@ function renderExamples() {
     input.append(block);
   }
   const expected = expectedSamples.get(currentExercise.id);
+  $("#viewAllData").disabled = !expected;
   if (expected) {
     const note = document.createElement("p");
     note.textContent = `${expected.rows.length} dòng trên dữ liệu mẫu.`;
@@ -213,6 +214,41 @@ function renderExamples() {
   } else {
     output.textContent = "Đang nạp dữ liệu mẫu…";
   }
+}
+
+function showAllData() {
+  const content = $("#allDataContent");
+  content.replaceChildren();
+  const input = currentExercise.tables.map(({ name }) => [name, inputSamples.get(name)]);
+  const expected = expectedSamples.get(currentExercise.id);
+  for (const [heading, tables] of [
+    ["Dữ liệu đầu vào", input],
+    ["Kết quả tham khảo", [["Kết quả", expected]]]
+  ]) {
+    const label = document.createElement("h2");
+    label.textContent = heading;
+    const grid = document.createElement("div");
+    grid.className = "all-data-grid";
+    for (const [name, sample] of tables) {
+      if (!sample) continue;
+      const block = document.createElement("section");
+      const title = document.createElement("h3");
+      title.textContent = `${name} · ${sample.rows.length} dòng`;
+      const scroller = document.createElement("div");
+      scroller.className = "table-scroll";
+      scroller.tabIndex = 0;
+      scroller.setAttribute("role", "region");
+      scroller.setAttribute("aria-label", name);
+      const columns = sample.fields.map(field => field.name);
+      const columnTypes = new Map(sample.fields.map(field => [field.name, Number(field.dataTypeID)]));
+      scroller.append(buildResultTable(sample.rows, columns, columnTypes));
+      block.append(title, scroller);
+      grid.append(block);
+    }
+    content.append(label, grid);
+  }
+  $("#allDataDialog").showModal();
+  content.scrollTop = 0;
 }
 function buildPagedTable(rows, fields, columns = fields.map(field => field.name)) {
   const columnTypes = new Map(fields.map(field => [field.name, Number(field.dataTypeID)]));
@@ -271,7 +307,7 @@ function buildResultTable(rows, columns, columnTypes) {
   });
   thead.append(headerRow);
   const tbody = document.createElement("tbody");
-  rows.slice(0, 500).forEach((row) => {
+  rows.forEach((row) => {
     const tr = document.createElement("tr");
     columns.forEach((column) => {
       const td = document.createElement("td");
@@ -429,6 +465,7 @@ function resetDatabase() {
 }
 
 function wireEvents() {
+  $("#viewAllData").addEventListener("click", showAllData);
   const topicSelect = $("#topicSelect");
   topicSelect.append(new Option("Tất cả chủ đề", ""));
   for (const topic of new Set(exercises.map(exercise => exercise.topic))) {

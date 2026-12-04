@@ -169,6 +169,17 @@
     .lesson-data .result-table th{font-size:13px}
     .problem-brief{max-width:75ch;line-height:1.65;margin:6px 0}
     .problem-brief strong{color:var(--ink)}
+    .sample-actions{display:flex;justify-content:flex-end}
+    .sample-actions button{color:var(--accent);font-weight:700}
+    .all-data-dialog{width:min(96vw,1480px);max-width:none;height:92dvh;max-height:none;padding:0;border:1px solid var(--line);border-radius:14px;color:var(--ink)}
+    .all-data-dialog[open]{display:flex;flex-direction:column}
+    .all-data-dialog::backdrop{background:#111827a8}
+    .all-data-dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+    .all-data-dialog h2{font-size:18px;margin:0}
+    .all-data-content{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 18px}
+    .all-data-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:16px;margin:10px 0 20px}
+    .all-data-grid h3{font:700 13px var(--mono);margin:0 0 8px}
+    .all-data-grid .table-scroll{max-height:none}
     .sample-block p{margin:6px 0 10px;padding:8px 10px;background:#f1f5fb;border-left:3px solid #6b8ac5;border-radius:0 6px 6px 0;font-size:13px;line-height:1.55}
     .workspace .table-scroll{max-height:none;overscroll-behavior-x:contain}
     .sql-editor,.exercise-list{overscroll-behavior:contain}
@@ -208,6 +219,7 @@
             <div class="editor-foot"><button class="run-btn" id="runButton">▶ Chạy truy vấn</button></div>
           </section>
           <section class="lesson-data" tabindex="0" aria-label="Dữ liệu mẫu">
+            <div class="sample-actions"><button type="button" class="quiet-btn" id="viewAllData">Xem toàn bộ dữ liệu</button></div>
             <section class="lesson-view">
               <h2>Dữ liệu đầu vào</h2>
               <div id="sampleInput"></div>
@@ -226,6 +238,13 @@
       </section>
     </main>
   </div>
-  <script type="module" src="./app.js?v=20"></script>
+  <dialog class="all-data-dialog" id="allDataDialog" aria-labelledby="allDataTitle">
+    <header>
+      <h2 id="allDataTitle">Toàn bộ dữ liệu</h2>
+      <form method="dialog"><button class="quiet-btn" autofocus>Đóng</button></form>
+    </header>
+    <div class="all-data-content" id="allDataContent" tabindex="0"></div>
+  </dialog>
+  <script type="module" src="./app.js?v=21"></script>
 </body>
 </html>
