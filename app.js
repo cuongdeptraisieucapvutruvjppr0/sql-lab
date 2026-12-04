@@ -12,6 +12,7 @@ const readJson = (key, fallback) => {
 };
 let done = new Set(readJson(STORAGE.done, []));
 let drafts = readJson(STORAGE.drafts, {});
+let draftSaveTimer;
 let activeFilter = localStorage.getItem(STORAGE.filter) || "Tất cả";
 let currentExercise = exercises[0];
 let db;
@@ -20,8 +21,18 @@ let databaseVersion = 0;
 
 function saveProgress() {
   localStorage.setItem(STORAGE.done, JSON.stringify([...done]));
-  localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
+  saveDrafts();
   updateProgress();
+}
+
+function saveDrafts() {
+  clearTimeout(draftSaveTimer);
+  draftSaveTimer = undefined;
+  localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
+}
+
+function flushDrafts() {
+  if (draftSaveTimer !== undefined) saveDrafts();
 }
 
 function updateProgress() {
@@ -153,13 +164,13 @@ function closeSuggestions() {
 
 function insideSqlLiteral(editor) {
   const cursor = editor.selectionStart;
+  let last;
   for (const token of editor.value.matchAll(sqlTokens)) {
     if (token.index >= cursor) break;
     if (token.index + token[0].length > cursor && (token.groups.string || token.groups.comment || token[0].startsWith('"'))) return true;
+    last = token;
   }
-  const tail = editor.value.slice(0, cursor);
-  const last = [...tail.matchAll(sqlTokens)].at(-1);
-  return !!last && last.index + last[0].length === tail.length && (
+  return !!last && last.index + last[0].length === cursor && (
     /^--/.test(last[0]) ||
     /^\/\*/.test(last[0]) && !last[0].endsWith("*/") ||
     /^['"]/.test(last[0]) && (last[0].length === 1 || !last[0].endsWith(last[0][0]))
@@ -187,19 +198,22 @@ function acceptSuggestion(editor, index) {
   closeSuggestions();
 }
 
-function updateSuggestions(editor) {
+function updateSuggestions(editor, requested = false) {
   const prefix = completionPrefix(editor).toUpperCase();
-  if (!prefix || editor.selectionStart !== editor.selectionEnd || insideSqlLiteral(editor)) {
+  if ((!prefix && !requested) || editor.selectionStart !== editor.selectionEnd || insideSqlLiteral(editor)) {
     closeSuggestions();
     return;
   }
-  const matches = [...sqlKeywords, ...currentExercise.tables.map(table => table.name)]
-    .filter(word => word.toUpperCase().startsWith(prefix) && word.toUpperCase() !== prefix);
+  const tableNames = currentExercise.tables.map(table => table.name);
+  const matches = (prefix ? [...sqlKeywords, ...tableNames] : [...tableNames, ...sqlKeywords])
+    .filter(word => word.toUpperCase().startsWith(prefix) && word.toUpperCase() !== prefix)
+    .slice(0, 7);
   if (!matches.length) {
     closeSuggestions();
     return;
   }
-  suggestions = matches.slice(0, 7);
+  if (matches.length === suggestions.length && matches.every((word, index) => word === suggestions[index])) return;
+  suggestions = matches;
   const list = $("#sqlSuggestions");
   list.replaceChildren(...suggestions.map((word, index) => {
     const option = document.createElement("div");
@@ -573,6 +587,11 @@ function loadExerciseDatabase(exercise) {
 }
 
 function wireEvents() {
+  $("#openSqlSuggestions").addEventListener("click", () => {
+    const editor = $("#sqlEditor");
+    editor.focus();
+    updateSuggestions(editor, true);
+  });
   $("#viewAllData").addEventListener("click", showAllData);
   const allDataDialog = $("#allDataDialog");
   allDataDialog.addEventListener("click", (event) => {
@@ -594,16 +613,29 @@ function wireEvents() {
   });
   $("#sqlEditor").addEventListener("input", (event) => {
     drafts[currentExercise.id] = event.currentTarget.value;
-    localStorage.setItem(STORAGE.drafts, JSON.stringify(drafts));
-    updateEditor();
     if (!event.isComposing) updateSuggestions(event.currentTarget);
+    updateEditor();
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDrafts, 250);
   });
   $("#sqlEditor").addEventListener("beforeinput", pairSqlCharacters);
-  $("#sqlEditor").addEventListener("blur", closeSuggestions);
+  $("#sqlEditor").addEventListener("blur", () => {
+    closeSuggestions();
+    flushDrafts();
+  });
+  window.addEventListener("pagehide", flushDrafts);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) flushDrafts();
+  });
   $("#sqlEditor").addEventListener("click", closeSuggestions);
   $("#sqlEditor").addEventListener("scroll", syncEditorScroll);
   $("#sqlEditor").addEventListener("keydown", (event) => {
     if (event.isComposing) return;
+    if (event.ctrlKey && !event.altKey && event.code === "Space") {
+      event.preventDefault();
+      updateSuggestions(event.currentTarget, true);
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
       event.preventDefault();
       closeSuggestions();
