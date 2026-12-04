@@ -657,7 +657,10 @@ function wireEvents() {
   });
   $("#sqlEditor").addEventListener("input", (event) => {
     drafts[currentExercise.id] = event.currentTarget.value;
-    if (suggestions.length && !event.isComposing) updateSuggestions(event.currentTarget);
+    const editor = event.currentTarget;
+    const typedQualifier = event.data === "." &&
+      /\b[a-z_][\w$]*\s*\.$/i.test(editor.value.slice(0, editor.selectionStart));
+    if (!event.isComposing && (suggestions.length || typedQualifier)) updateSuggestions(editor);
     updateEditor();
     clearTimeout(draftSaveTimer);
     draftSaveTimer = setTimeout(saveDrafts, 250);
@@ -680,7 +683,7 @@ function wireEvents() {
   window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
     if (event.isComposing) return;
-    if (event.ctrlKey && !event.altKey && event.code === "Space") {
+    if (event.ctrlKey && !event.altKey && (event.code === "Space" || event.key === " ")) {
       event.preventDefault();
       if (suggestions.length) closeSuggestions();
       else updateSuggestions(event.currentTarget);
