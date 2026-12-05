@@ -1,4 +1,7 @@
+import { engineeringLessons, engineeringSeed, engineeringTables } from "./engineering-exercises.js";
+
 const tables = {
+  ...engineeringTables,
   customers: "Khách hàng, khu vực và ngày đăng ký. Một số email hoặc khu vực bị thiếu.",
   orders: "Mỗi dòng là một đơn, nhận diện bằng order_id. customer_id nối với customers. total là số tiền trên đơn (nghìn đồng). paid là đã thanh toán, pending là đang chờ, cancelled là đã hủy.",
   order_items: "Mỗi dòng là một sản phẩm trong đơn. order_id nối với orders, product_id nối với products. Giá trị dòng là quantity × unit_price (nghìn đồng).",
@@ -271,16 +274,17 @@ const extraLessons = [
     RETURNING o.order_id,o.status`, false, true]
 ];
 
-export const workplaceExercises = [...lessons, ...extraLessons].map(([level, topic, title, sources, description, query, ordered = false, changesData = false], index) => {
+export const workplaceExercises = [...lessons, ...extraLessons, ...engineeringLessons].map(([level, topic, title, sources, description, query, ordered = false, changesData = false], index) => {
   const id = 201 + index;
+  const isEngineering = index >= lessons.length + extraLessons.length;
   return {
     id, level, topic, title,
-    dataContext: sources.map(name => dataOverview[name]).join(" "),
+    dataContext: sources.map(name => dataOverview[name] ?? tables[name]).join(" "),
     context: (businessNeeds[topic]?.[index % 2] ?? description).replaceAll("Đội vận hành", "Nhân viên cửa hàng").replaceAll("Đội giữ chân khách", "Nhân viên chăm sóc khách"),
     description, query, ordered, changesData,
     difficulty: level === "Pro SQL" ? "Tình huống đi làm" : "Luyện tập",
     tables: sources.map(name => ({ name, description: tables[name] })),
-    seed: seedSales(id) + (
+    seed: seedSales(id) + (isEngineering ? engineeringSeed : "") + (
       title === "Đơn hủy nhưng vẫn có tiền thu" ? "INSERT INTO payments VALUES (11,106,'2025-02-15',320,'success');"
       : title === "Đánh dấu đơn đã đủ tiền" ? "INSERT INTO payments VALUES (11,110,'2025-03-14',230,'success');"
       : ""

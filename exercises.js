@@ -1,4 +1,4 @@
-import { workplaceExercises } from "./workplace-exercises.js?v=6";
+import { workplaceExercises } from "./workplace-exercises.js?v=7";
 
 const salesScenarios = [
   ["Đơn hàng theo kênh", "cửa hàng điện tử", "sales_channels", "orders", "order_total", "giá trị đơn (nghìn đồng)", ["Website", "Cửa hàng", "Sàn thương mại"], 4600],

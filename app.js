@@ -1,4 +1,4 @@
-import { exercises, levels } from "./exercises.js?v=10";
+import { exercises, levels } from "./exercises.js?v=11";
 
 const PGLITE_CDN = "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
 const $ = (selector) => document.querySelector(selector);
@@ -49,7 +49,9 @@ function renderFilters() {
     const button = document.createElement("button");
     button.className = `filter${activeFilter === filter ? " active" : ""}`;
     button.setAttribute("aria-pressed", String(activeFilter === filter));
-    button.textContent = filter;
+    const count = filter === "Tất cả" ? exercises.length : exercises.filter(exercise => exercise.level === filter).length;
+    button.textContent = filter + " · " + count;
+    button.setAttribute("aria-label", filter + ", " + count + " bài");
     button.addEventListener("click", () => {
       activeFilter = filter;
       localStorage.setItem(STORAGE.filter, activeFilter);
@@ -74,11 +76,14 @@ function renderTopics() {
   const available = exercises.filter(matchesLevel);
   select.replaceChildren(new Option("Tất cả chủ đề", ""));
   for (const level of orderedLevels()) {
-    const topics = new Set(available.filter(exercise => exercise.level === level).map(exercise => exercise.topic));
+    const topics = new Map();
+    for (const exercise of available.filter(exercise => exercise.level === level)) {
+      topics.set(exercise.topic, (topics.get(exercise.topic) ?? 0) + 1);
+    }
     if (!topics.size) continue;
     const group = document.createElement("optgroup");
-    group.label = level;
-    for (const topic of topics) group.append(new Option(topic, topic));
+    group.label = level + " · " + [...topics.values()].reduce((total, count) => total + count, 0) + " bài";
+    for (const [topic, count] of topics) group.append(new Option(topic + " · " + count + " bài", topic));
     select.append(group);
   }
   if (!available.some(exercise => exercise.topic === selectedTopic)) selectedTopic = "";
@@ -110,12 +115,14 @@ function renderExerciseList() {
   });
   const list = $("#exerciseList");
   list.replaceChildren();
+  const topicCounts = new Map();
+  for (const { topic } of visible) topicCounts.set(topic, (topicCounts.get(topic) ?? 0) + 1);
   let previousTopic;
   visible.forEach((exercise, index) => {
     if (exercise.topic !== previousTopic) {
       const heading = document.createElement("h2");
       heading.className = "topic-heading";
-      heading.textContent = exercise.topic;
+      heading.textContent = exercise.topic + " · " + topicCounts.get(exercise.topic) + " bài";
       list.append(heading);
       previousTopic = exercise.topic;
     }

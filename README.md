@@ -1,6 +1,6 @@
 # SQL Lab
 
-Web luyện SQL với 218 bài bán hàng, 38 chủ đề, từ Cơ bản đến Pro SQL. Giao diện và bài tập là file tĩnh; PostgreSQL chạy trong trình duyệt qua PGlite/WebAssembly. Không cần máy chủ cơ sở dữ liệu hay tài khoản.
+Web luyện SQL với 242 bài bán hàng, 50 chủ đề, từ Cơ bản đến Pro SQL. Giao diện và bài tập là file tĩnh; PostgreSQL chạy trong trình duyệt qua PGlite/WebAssembly. Không cần máy chủ cơ sở dữ liệu hay tài khoản.
 
 ## Chạy trên máy
 
@@ -14,7 +14,7 @@ Sau đó mở `http://localhost:8000`.
 
 ## Đưa lên GitHub Pages
 
-1. Tạo một repository GitHub và đưa `index.html`, `app.js`, `exercises.js`, `workplace-exercises.js` cùng file README này vào thư mục gốc.
+1. Tạo một repository GitHub và đưa `index.html`, `app.js`, `exercises.js`, `workplace-exercises.js`, `engineering-exercises.js` cùng file README này vào thư mục gốc.
 2. Mở **Settings → Pages** trong repository.
 3. Ở mục **Build and deployment**, chọn **Deploy from a branch**, chọn nhánh `main` và thư mục `/ (root)`, rồi lưu.
 4. Mở đường dẫn GitHub Pages hiện ở trang Settings → Pages.
