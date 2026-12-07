@@ -1,4 +1,4 @@
-import { exercises, levels } from "./exercises.js?v=11";
+import { exercises, levels } from "./exercises.js?v=12";
 
 const PGLITE_CDN = "https://cdn.jsdelivr.net/npm/@electric-sql/pglite/dist/index.js";
 const $ = (selector) => document.querySelector(selector);

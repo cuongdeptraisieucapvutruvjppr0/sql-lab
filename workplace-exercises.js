@@ -1,4 +1,4 @@
-import { engineeringLessons, engineeringSeed, engineeringTables } from "./engineering-exercises.js";
+import { engineeringLessons, engineeringSeed, engineeringTables } from "./engineering-exercises.js?v=2";
 
 const tables = {
   ...engineeringTables,

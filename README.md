@@ -1,6 +1,6 @@
 # SQL Lab
 
-Web luyện SQL với 242 bài bán hàng, 50 chủ đề, từ Cơ bản đến Pro SQL. Giao diện và bài tập là file tĩnh; PostgreSQL chạy trong trình duyệt qua PGlite/WebAssembly. Không cần máy chủ cơ sở dữ liệu hay tài khoản.
+Web luyện SQL với 252 bài bán hàng, 56 chủ đề, từ Cơ bản đến Pro SQL. Giao diện và bài tập là file tĩnh; PostgreSQL chạy trong trình duyệt qua PGlite/WebAssembly. Không cần máy chủ cơ sở dữ liệu hay tài khoản.
 
 ## Chạy trên máy
 
