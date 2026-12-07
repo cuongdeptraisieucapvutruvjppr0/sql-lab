@@ -42,10 +42,15 @@ function updateProgress() {
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
   $("#redoButton").hidden = !completed;
+  const editor = $("#sqlEditor");
+  editor.readOnly = completed;
+  editor.placeholder = completed ? "Bấm Làm lại bài để viết SQL mới." : "Viết câu SQL ở đây…";
+  $("#runButton").hidden = completed;
 }
 
 function redoExercise() {
   if (!done.delete(currentExercise.id)) return;
+  delete drafts[currentExercise.id];
   saveProgress();
   selectExercise(currentExercise, true);
   $("#sqlEditor").focus();
@@ -159,7 +164,7 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
   renderExamples();
   $("#topicPill").textContent = exercise.topic;
   $("#difficultyPill").textContent = exercise.difficulty;
-  $("#sqlEditor").value = drafts[exercise.id] || "";
+  $("#sqlEditor").value = done.has(exercise.id) ? "" : (drafts[exercise.id] || "");
   updateEditor();
   closeSuggestions();
   updateProgress();
@@ -555,7 +560,7 @@ function showResult(result, elapsed, submittedSql) {
       : "Kết quả chưa khớp với bảng tham khảo. Kiểm tra tên cột, số dòng và giá trị.";
     if (matches && !done.has(currentExercise.id)) {
       drafts[currentExercise.id] = submittedSql;
-      $("#sqlEditor").value = submittedSql;
+      $("#sqlEditor").value = "";
       updateEditor();
       done.add(currentExercise.id);
       closeSuggestions();
@@ -573,7 +578,7 @@ function showResult(result, elapsed, submittedSql) {
 
 async function runQuery() {
   const button = $("#runButton");
-  if (button.disabled) return;
+  if (button.disabled || done.has(currentExercise.id)) return;
   const version = databaseVersion;
   const submittedSql = $("#sqlEditor").value;
   const sql = submittedSql.trim();
@@ -706,7 +711,7 @@ function wireEvents() {
   window.addEventListener("resize", closeSuggestions);
   window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.currentTarget.readOnly) return;
     if (event.ctrlKey && !event.altKey && (event.code === "Space" || event.key === " ")) {
       event.preventDefault();
       if (suggestions.length) closeSuggestions();
