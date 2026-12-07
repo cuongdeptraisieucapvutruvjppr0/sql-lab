@@ -42,10 +42,6 @@ function updateProgress() {
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
   $("#redoButton").hidden = !completed;
-  const editor = $("#sqlEditor");
-  editor.readOnly = completed;
-  editor.placeholder = completed ? "Không có câu SQL đã lưu cho bài này." : "Viết câu SQL ở đây…";
-  $(".editor-foot").hidden = completed;
 }
 
 function redoExercise() {
@@ -577,7 +573,7 @@ function showResult(result, elapsed, submittedSql) {
 
 async function runQuery() {
   const button = $("#runButton");
-  if (button.disabled || done.has(currentExercise.id)) return;
+  if (button.disabled) return;
   const version = databaseVersion;
   const submittedSql = $("#sqlEditor").value;
   const sql = submittedSql.trim();
@@ -710,7 +706,7 @@ function wireEvents() {
   window.addEventListener("resize", closeSuggestions);
   window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
-    if (event.isComposing || event.currentTarget.readOnly) return;
+    if (event.isComposing) return;
     if (event.ctrlKey && !event.altKey && (event.code === "Space" || event.key === " ")) {
       event.preventDefault();
       if (suggestions.length) closeSuggestions();
