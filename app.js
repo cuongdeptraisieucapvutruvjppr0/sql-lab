@@ -41,19 +41,7 @@ function updateProgress() {
   $("#progressBar").style.width = `${count / exercises.length * 100}%`;
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
-  $("#redoButton").hidden = !completed;
-  const editor = $("#sqlEditor");
-  editor.readOnly = completed;
-  editor.placeholder = completed ? "Bấm Làm lại bài để viết SQL mới." : "Viết câu SQL ở đây…";
-  $("#runButton").hidden = completed;
-}
 
-function redoExercise() {
-  if (!done.delete(currentExercise.id)) return;
-  delete drafts[currentExercise.id];
-  saveProgress();
-  selectExercise(currentExercise, true);
-  $("#sqlEditor").focus();
 }
 
 function renderFilters() {
@@ -164,7 +152,7 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
   renderExamples();
   $("#topicPill").textContent = exercise.topic;
   $("#difficultyPill").textContent = exercise.difficulty;
-  $("#sqlEditor").value = done.has(exercise.id) ? "" : (drafts[exercise.id] || "");
+  if (loadData) $("#sqlEditor").value = done.has(exercise.id) ? "" : (drafts[exercise.id] || "");
   updateEditor();
   closeSuggestions();
   updateProgress();
@@ -566,7 +554,6 @@ function showResult(result, elapsed, submittedSql) {
       closeSuggestions();
       saveProgress();
       renderExerciseList();
-      $("#redoButton").focus({ preventScroll: true });
     }
   }
   if (columns.length) {
@@ -578,7 +565,7 @@ function showResult(result, elapsed, submittedSql) {
 
 async function runQuery() {
   const button = $("#runButton");
-  if (button.disabled || done.has(currentExercise.id)) return;
+  if (button.disabled) return;
   const version = databaseVersion;
   const submittedSql = $("#sqlEditor").value;
   const sql = submittedSql.trim();
@@ -664,7 +651,6 @@ function loadExerciseDatabase(exercise) {
 }
 
 function wireEvents() {
-  $("#redoButton").addEventListener("click", redoExercise);
   $("#viewAllData").addEventListener("click", showAllData);
   const allDataDialog = $("#allDataDialog");
   allDataDialog.addEventListener("click", (event) => {
@@ -711,7 +697,7 @@ function wireEvents() {
   window.addEventListener("resize", closeSuggestions);
   window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
-    if (event.isComposing || event.currentTarget.readOnly) return;
+    if (event.isComposing) return;
     if (event.ctrlKey && !event.altKey && (event.code === "Space" || event.key === " ")) {
       event.preventDefault();
       if (suggestions.length) closeSuggestions();
