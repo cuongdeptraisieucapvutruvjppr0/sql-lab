@@ -219,11 +219,7 @@
     }
     :is(button,input,textarea,select):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
     @media(forced-colors:active){.sql-highlight{display:none}.sql-editor{color:CanvasText;caret-color:CanvasText}}
-    .editor-panel[hidden],#redoButton[hidden]{display:none}
-    .workspace.completed-workspace{grid-template-areas:"results" "samples";grid-template-rows:auto auto}
-    @media(min-width:880px){
-      .workspace.completed-workspace{grid-template-areas:"results samples";grid-template-rows:minmax(0,1fr)}
-    }
+    .editor-foot[hidden],#redoButton[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -283,6 +279,6 @@
     <div class="all-data-content" id="allDataContent" tabindex="0"></div>
   </dialog>
   <div class="sql-suggestions" id="sqlSuggestions" role="listbox" aria-label="Gợi ý SQL" hidden></div>
-  <script type="module" src="./app.js?v=31"></script>
+  <script type="module" src="./app.js?v=32"></script>
 </body>
 </html>

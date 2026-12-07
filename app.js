@@ -42,13 +42,14 @@ function updateProgress() {
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
   $("#redoButton").hidden = !completed;
-  $(".editor-panel").hidden = completed;
-  $(".workspace").classList.toggle("completed-workspace", completed);
+  const editor = $("#sqlEditor");
+  editor.readOnly = completed;
+  editor.placeholder = completed ? "Không có câu SQL đã lưu cho bài này." : "Viết câu SQL ở đây…";
+  $(".editor-foot").hidden = completed;
 }
 
 function redoExercise() {
   if (!done.delete(currentExercise.id)) return;
-  delete drafts[currentExercise.id];
   saveProgress();
   selectExercise(currentExercise, true);
   $("#sqlEditor").focus();
@@ -527,7 +528,7 @@ function buildResultTable(rows, columns, columnTypes) {
 
 const numericTypes = new Set([20, 21, 23, 26, 700, 701, 1700]);
 
-function showResult(result, elapsed) {
+function showResult(result, elapsed, submittedSql) {
   const rows = result?.rows || [];
   const fields = result?.fields || [];
   const columns = rows.length ? Object.keys(rows[0]) : fields.map((field) => field.name);
@@ -557,6 +558,9 @@ function showResult(result, elapsed) {
       ? "Kết quả khớp với dữ liệu mẫu."
       : "Kết quả chưa khớp với bảng tham khảo. Kiểm tra tên cột, số dòng và giá trị.";
     if (matches && !done.has(currentExercise.id)) {
+      drafts[currentExercise.id] = submittedSql;
+      $("#sqlEditor").value = submittedSql;
+      updateEditor();
       done.add(currentExercise.id);
       closeSuggestions();
       saveProgress();
@@ -575,12 +579,13 @@ async function runQuery() {
   const button = $("#runButton");
   if (button.disabled || done.has(currentExercise.id)) return;
   const version = databaseVersion;
-  const sql = $("#sqlEditor").value.trim();
+  const submittedSql = $("#sqlEditor").value;
+  const sql = submittedSql.trim();
   if (!sql) {
     showError("Viết câu SQL trước rồi bấm chạy nhé.");
     return;
   }
-  drafts[currentExercise.id] = $("#sqlEditor").value;
+  drafts[currentExercise.id] = submittedSql;
   saveProgress();
   button.disabled = true;
   button.textContent = "Đang chạy…";
@@ -590,7 +595,7 @@ async function runQuery() {
   try {
     const results = await execution;
     const result = [...results].reverse().find((item) => item?.rows?.length || item?.fields?.length) || results.at(-1) || { rows: [] };
-    if (databaseVersion === version) showResult(result, Math.round(performance.now() - started));
+    if (databaseVersion === version) showResult(result, Math.round(performance.now() - started), submittedSql);
   } catch (error) {
     if (databaseVersion === version) showError(error?.message || String(error));
   } finally {
@@ -705,7 +710,7 @@ function wireEvents() {
   window.addEventListener("resize", closeSuggestions);
   window.addEventListener("scroll", closeSuggestions);
   $("#sqlEditor").addEventListener("keydown", (event) => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.currentTarget.readOnly) return;
     if (event.ctrlKey && !event.altKey && (event.code === "Space" || event.key === " ")) {
       event.preventDefault();
       if (suggestions.length) closeSuggestions();
