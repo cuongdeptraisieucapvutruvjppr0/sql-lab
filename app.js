@@ -41,6 +41,17 @@ function updateProgress() {
   $("#progressBar").style.width = `${count / exercises.length * 100}%`;
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
+  $("#redoButton").hidden = !completed;
+  $(".editor-panel").hidden = completed;
+  $(".workspace").classList.toggle("completed-workspace", completed);
+}
+
+function redoExercise() {
+  if (!done.delete(currentExercise.id)) return;
+  delete drafts[currentExercise.id];
+  saveProgress();
+  selectExercise(currentExercise, true);
+  $("#sqlEditor").focus();
 }
 
 function renderFilters() {
@@ -138,7 +149,9 @@ function selectExercise(exercise, loadData = exercise.id !== currentExercise.id)
     $("#rowCount").textContent = "";
     const placeholder = document.createElement("div");
     placeholder.className = "empty-output";
-    placeholder.textContent = "Chạy truy vấn để xem kết quả của bài này.";
+    placeholder.textContent = done.has(exercise.id)
+      ? "Bạn đã hoàn thành bài này."
+      : "Chạy truy vấn để xem kết quả của bài này.";
     $("#output").replaceChildren(placeholder);
   }
   currentExercise = exercise;
@@ -545,8 +558,10 @@ function showResult(result, elapsed) {
       : "Kết quả chưa khớp với bảng tham khảo. Kiểm tra tên cột, số dòng và giá trị.";
     if (matches && !done.has(currentExercise.id)) {
       done.add(currentExercise.id);
+      closeSuggestions();
       saveProgress();
       renderExerciseList();
+      $("#redoButton").focus({ preventScroll: true });
     }
   }
   if (columns.length) {
@@ -558,7 +573,7 @@ function showResult(result, elapsed) {
 
 async function runQuery() {
   const button = $("#runButton");
-  if (button.disabled) return;
+  if (button.disabled || done.has(currentExercise.id)) return;
   const version = databaseVersion;
   const sql = $("#sqlEditor").value.trim();
   if (!sql) {
@@ -643,6 +658,7 @@ function loadExerciseDatabase(exercise) {
 }
 
 function wireEvents() {
+  $("#redoButton").addEventListener("click", redoExercise);
   $("#viewAllData").addEventListener("click", showAllData);
   const allDataDialog = $("#allDataDialog");
   allDataDialog.addEventListener("click", (event) => {
