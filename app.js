@@ -5,6 +5,7 @@ const $ = (selector) => document.querySelector(selector);
 const STORAGE = {
   done: "sql-lab-done-sales-v1",
   drafts: "sql-lab-drafts-sales-v1",
+  accepted: "sql-lab-accepted-sales-v1",
   filter: "sql-lab-filter-v1"
 };
 const readJson = (key, fallback) => {
@@ -12,6 +13,10 @@ const readJson = (key, fallback) => {
 };
 let done = new Set(readJson(STORAGE.done, []));
 let drafts = readJson(STORAGE.drafts, {});
+const acceptedSql = readJson(STORAGE.accepted, null) ?? Object.fromEntries(
+  [...done].filter(id => drafts[id]?.trim()).map(id => [id, drafts[id]])
+);
+localStorage.setItem(STORAGE.accepted, JSON.stringify(acceptedSql));
 let draftSaveTimer;
 let activeFilter = localStorage.getItem(STORAGE.filter) || "Tất cả";
 let currentExercise = exercises[0];
@@ -41,6 +46,7 @@ function updateProgress() {
   $("#progressBar").style.width = `${count / exercises.length * 100}%`;
   const completed = done.has(currentExercise.id);
   $("#lessonStatus").hidden = !completed;
+  $("#viewAnswer").hidden = !completed;
 
 }
 
@@ -546,6 +552,10 @@ function showResult(result, elapsed, submittedSql) {
     message.textContent = matches
       ? "Kết quả khớp với dữ liệu mẫu."
       : "Kết quả chưa khớp với bảng tham khảo. Kiểm tra tên cột, số dòng và giá trị.";
+    if (matches) {
+      acceptedSql[currentExercise.id] = submittedSql;
+      localStorage.setItem(STORAGE.accepted, JSON.stringify(acceptedSql));
+    }
     if (matches && !done.has(currentExercise.id)) {
       drafts[currentExercise.id] = submittedSql;
       $("#sqlEditor").value = "";
@@ -650,7 +660,29 @@ function loadExerciseDatabase(exercise) {
   });
 }
 
+function indentOnEnter(editor) {
+  const { value, selectionStart, selectionEnd } = editor;
+  const beforeCursor = value.slice(0, selectionStart);
+  const lineStart = beforeCursor.lastIndexOf("\n") + 1;
+  const line = beforeCursor.slice(lineStart);
+  let indent = line.match(/^[ \t]*/)[0];
+  if (/\bCASE\s*$/i.test(line) && !insideSqlLiteral(editor)) {
+    const caseToken = [...beforeCursor.matchAll(sqlTokens)].at(-1);
+    if (caseToken?.groups.word?.toUpperCase() === "CASE") {
+      indent += " ".repeat(caseToken.index - lineStart - indent.length + 2);
+    }
+  }
+  editor.setRangeText("\n" + indent, selectionStart, selectionEnd, "end");
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function wireEvents() {
+  $("#viewAnswer").addEventListener("click", () => {
+    const answer = acceptedSql[currentExercise.id];
+    $("#answerTitle").textContent = answer ? "Câu SQL đã lưu" : "Đáp án tham khảo";
+    $("#answerSql").textContent = answer || currentExercise.query;
+    $("#answerDialog").showModal();
+  });
   $("#viewAllData").addEventListener("click", showAllData);
   const allDataDialog = $("#allDataDialog");
   allDataDialog.addEventListener("click", (event) => {
@@ -727,6 +759,12 @@ function wireEvents() {
         acceptSuggestion(event.currentTarget, selectedSuggestion);
         return;
       }
+    }
+    if (event.key === "Enter" && !event.altKey) {
+      event.preventDefault();
+      closeSuggestions();
+      indentOnEnter(event.currentTarget);
+      return;
     }
     if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) closeSuggestions();
     if (event.key === "Tab" && !event.shiftKey) {
